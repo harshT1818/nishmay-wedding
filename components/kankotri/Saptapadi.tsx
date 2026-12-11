@@ -1,6 +1,7 @@
 "use client";
 
-import { AnimatePresence, motion, useMotionValueEvent, useScroll, useTransform } from "framer-motion";
+import { AnimatePresence, motion, useInView, useMotionValueEvent, useScroll, useTransform } from "framer-motion";
+import dynamic from "next/dynamic";
 import { useReduceMotion } from "@/components/kankotri/useReduceMotion";
 import { ChevronsDown } from "lucide-react";
 import { useRef, useState } from "react";
@@ -8,10 +9,46 @@ import { useRef, useState } from "react";
 import { saptapadi, toGujaratiDigits, ui } from "@/content/kankotri";
 import { Tx, useWeddingExperience } from "@/components/invitation/WeddingExperience";
 import { CardIcon, Eyebrow } from "@/components/kankotri/primitives";
+import { SceneBoundary, useCan3D } from "@/components/kankotri/three/support";
+
+// three.js is only downloaded when a capable device nears this section.
+const HavanScene = dynamic(() => import("@/components/kankotri/three/HavanScene"), { ssr: false });
 
 const STEPS = 7;
 // Footprints walk clockwise around the fire, starting bottom-left.
 const ANGLES = Array.from({ length: STEPS }, (_, i) => 150 + (i * 240) / (STEPS - 1));
+const RING_SIZE = "aspect-square w-[min(84vw,48svh,440px)]";
+
+/** With the 3D scene showing, a compact row of steps to jump between vows. */
+function StepDots({ active, onPick }: { active: number; onPick: (i: number) => void }) {
+  const { lang } = useWeddingExperience();
+  return (
+    <div className="flex items-center justify-center gap-0.5">
+      {Array.from({ length: STEPS }, (_, i) => (
+        <button
+          key={i}
+          type="button"
+          onClick={() => onPick(i)}
+          aria-label={`${saptapadi.step.en} ${i + 1}: ${saptapadi.vows[i].en}`}
+          aria-current={i === active ? "step" : undefined}
+          className="k-focus group grid h-11 w-9 place-items-center rounded-full"
+        >
+          <span
+            className={`k-caps grid h-7 w-7 place-items-center rounded-full border text-[11px] transition-colors ${
+              i === active
+                ? "border-gold-bright bg-gold-bright text-night"
+                : i < active
+                  ? "border-gold/70 text-gold-bright"
+                  : "border-white/20 text-ivory/50 group-hover:border-gold/50"
+            }`}
+          >
+            {lang === "gu" ? toGujaratiDigits(String(i + 1)) : i + 1}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
 
 function Ring({
   active,
@@ -22,7 +59,7 @@ function Ring({
 }) {
   const { lang } = useWeddingExperience();
   return (
-    <div className="relative aspect-square w-[min(84vw,48svh,440px)]">
+    <div className={`relative ${RING_SIZE}`}>
       {/* faint orbit */}
       <svg aria-hidden viewBox="0 0 100 100" className="absolute inset-0 h-full w-full">
         <circle cx="50" cy="50" r="40" fill="none" stroke="#d4aa5a" strokeOpacity="0.18" strokeDasharray="1 2.2" />
@@ -145,6 +182,15 @@ export default function Saptapadi() {
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
   const glow = useTransform(scrollYProgress, [0, 1], [0.15, 0.55]);
 
+  // 3D havan: fetched once the section is a screen away, drawn only while on screen.
+  const can3D = useCan3D();
+  const near = useInView(ref, { once: true, margin: "100% 0px 100% 0px" });
+  const onScreen = useInView(ref, { margin: "10% 0px 10% 0px" });
+  const [sceneFailed, setSceneFailed] = useState(false);
+  const [sceneReady, setSceneReady] = useState(false);
+  const use3D = can3D && !sceneFailed;
+  const show3D = use3D && sceneReady;
+
   useMotionValueEvent(scrollYProgress, "change", (p) => {
     // A short lead-in before the first step, then seven equal bands.
     const step = Math.floor(((p - 0.06) / 0.88) * STEPS);
@@ -187,6 +233,26 @@ export default function Saptapadi() {
           className="pointer-events-none absolute inset-0 [background:radial-gradient(45%_40%_at_50%_52%,#8c1c2e_0%,transparent_75%)]"
           style={{ opacity: glow }}
         />
+        {use3D && near && (
+          <motion.div
+            className="pointer-events-none absolute inset-0"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: sceneReady ? 1 : 0 }}
+            transition={{ duration: 1 }}
+          >
+            <SceneBoundary onError={() => setSceneFailed(true)}>
+              <HavanScene
+                progress={scrollYProgress}
+                active={active}
+                running={onScreen}
+                onReady={() => setSceneReady(true)}
+              />
+            </SceneBoundary>
+            {/* Keep the title and vows legible over the scene */}
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-[26%] bg-gradient-to-b from-night via-night/70 to-transparent" />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[24%] bg-gradient-to-t from-night via-night/70 to-transparent" />
+          </motion.div>
+        )}
         <div className="relative flex flex-col items-center text-center">
           <Eyebrow v={saptapadi.eyebrow} className="text-gold" />
           <h2 className="k-display mt-2 text-4xl sm:text-6xl">
@@ -197,7 +263,13 @@ export default function Saptapadi() {
           </p>
         </div>
         <div className="relative mt-4">
-          <Ring active={active} onPick={pick} />
+          {show3D ? (
+            <div className={`flex flex-col justify-end ${RING_SIZE}`}>
+              <StepDots active={active} onPick={pick} />
+            </div>
+          ) : (
+            <Ring active={active} onPick={pick} />
+          )}
         </div>
         <div className="relative mt-2 flex w-full justify-center">
           <VowText active={active} />

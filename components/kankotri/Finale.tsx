@@ -1,14 +1,19 @@
 "use client";
 
-import { motion, useScroll, useTransform } from "framer-motion";
+import { motion, useInView, useScroll, useTransform } from "framer-motion";
+import dynamic from "next/dynamic";
 import { useReduceMotion } from "@/components/kankotri/useReduceMotion";
 import Image from "next/image";
 import { ArrowUp } from "lucide-react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
 import { finale, saptapadi, ui } from "@/content/kankotri";
 import { Tx } from "@/components/invitation/WeddingExperience";
 import { CardIcon, Lattice } from "@/components/kankotri/primitives";
+import { SceneBoundary, useCan3D } from "@/components/kankotri/three/support";
+
+// Downloaded only when a capable device nears the end of the page.
+const PetalScene = dynamic(() => import("@/components/kankotri/three/PetalScene"), { ssr: false });
 
 export default function Finale() {
   const reduce = useReduceMotion();
@@ -19,6 +24,12 @@ export default function Finale() {
   const rightX = useTransform(scrollYProgress, [0, 0.85], reduce ? ["0%", "0%"] : ["90%", "0%"]);
   const bob = useTransform(scrollYProgress, [0, 0.2, 0.4, 0.6, 0.85], [0, -6, 0, -6, 0]);
 
+  const can3D = useCan3D();
+  const near = useInView(ref, { once: true, margin: "100% 0px 100% 0px" });
+  const onScreen = useInView(ref);
+  const [sceneFailed, setSceneFailed] = useState(false);
+  const petals = can3D && !reduce && !sceneFailed && near;
+
   return (
     <footer ref={ref} className="k-sans relative overflow-hidden bg-night text-ivory">
       <Lattice tone="teal" />
@@ -27,6 +38,18 @@ export default function Finale() {
           aria-hidden
           className="pointer-events-none absolute inset-0 [background:radial-gradient(50%_60%_at_50%_100%,#175250_0%,transparent_70%)]"
         />
+        {petals && (
+          <motion.div
+            className="pointer-events-none absolute inset-0"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 1.5 }}
+          >
+            <SceneBoundary onError={() => setSceneFailed(true)}>
+              <PetalScene running={onScreen} />
+            </SceneBoundary>
+          </motion.div>
+        )}
 
         <div className="relative mx-auto flex max-w-3xl flex-col items-center text-center">
           <CardIcon name="durga" label="Ma Durga" className="h-20 w-16 text-gold" />
