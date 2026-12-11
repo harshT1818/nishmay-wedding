@@ -1,9 +1,10 @@
 "use client";
 
-import { motion, useScroll, useTransform, type MotionValue } from "framer-motion";
+import { motion, useInView, useScroll, useTransform, type MotionValue } from "framer-motion";
+import dynamic from "next/dynamic";
 import { useReduceMotion } from "@/components/kankotri/useReduceMotion";
 import Image from "next/image";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 
 import { couple, ui } from "@/content/kankotri";
@@ -13,11 +14,17 @@ import {
 } from "@/components/invitation/WeddingExperience";
 import { CardIcon } from "@/components/kankotri/primitives";
 import { useTiltOffset } from "@/components/kankotri/motion3d";
+import { SceneBoundary, useCan3D } from "@/components/kankotri/three/support";
+
+const loadPetalScene = () => import("@/components/kankotri/three/PetalScene");
+// The same WebGL petals as the finale, in a lighter "cover" mix.
+const PetalScene = dynamic(loadPetalScene, { ssr: false });
 
 /** Where the blank medallion sits in cover-blank.jpg (fractions of the image). */
 const MEDALLION = { x: 0.4988, y: 0.737, w: 0.13, h: 0.237 };
 const RATIO = 2400 / 1484;
 
+/** Used only where WebGL is off: phones on Data Saver, very low memory, or a failed scene. */
 const PETALS = Array.from({ length: 18 }, (_, i) => ({
   band: i % 3, // 0 far, 1 middle, 2 near
   left: (i * 61) % 100,
@@ -25,10 +32,17 @@ const PETALS = Array.from({ length: 18 }, (_, i) => ({
   duration: 9 + ((i * 37) % 7),
   size: 8 + ((i * 13) % 9),
   drift: ((i % 2 ? 1 : -1) * (20 + ((i * 17) % 40))),
-  hue: (i * 7) % 3,
+  tone: (i * 7) % 3,
   flipX: 1.6 + ((i * 29) % 15) / 10,
   flipY: 2.2 + ((i * 41) % 17) / 10,
 }));
+
+// Deeper at the base (bottom left corner of the leaf shape), lighter at the edge.
+const FALLBACK_TONES = [
+  "radial-gradient(120% 120% at 100% 0%, #fcc341 0%, #f59e0b 55%, #c2620a 100%)",
+  "radial-gradient(120% 120% at 100% 0%, #fbbf24 0%, #f97316 55%, #b4500c 100%)",
+  "radial-gradient(120% 120% at 100% 0%, #e58a96 0%, #c2185b 55%, #7a1028 100%)",
+];
 
 /** How each depth band looks and how far it shifts with tilt. */
 const BANDS = [
@@ -51,8 +65,7 @@ function PetalBand({ band, tx, ty }: { band: 0 | 1 | 2; tx: MotionValue<number>;
             left: `${p.left}%`,
             width: p.size * b.scale,
             height: p.size * b.scale * 0.8,
-            background:
-              p.hue === 0 ? "#e8a598" : p.hue === 1 ? "#f0cf86" : "#c2485a",
+            background: FALLBACK_TONES[p.tone],
             opacity: b.opacity,
             transformPerspective: 120,
           }}
@@ -108,6 +121,19 @@ export default function CoverHero() {
   const nameY = useTransform(tilt.y, (v) => v * 1.3);
   const copyX = useTransform(tilt.x, (v) => v * 1.6);
   const copyLift = useTransform([copyY, tilt.y], ([s, t]: number[]) => s + t * 1.6);
+
+  // Realistic WebGL petals on capable devices; the light DOM petals elsewhere.
+  const can3D = useCan3D();
+  const [sceneFailed, setSceneFailed] = useState(false);
+  const onScreen = useInView(ref);
+  const webgl = can3D && !sceneFailed;
+  useEffect(() => {
+    // Fetch the scene while the guest is still on the gate, after the
+    // cover image has had its turn, so the petals are ready on open.
+    if (!can3D || reduce) return;
+    const id = window.setTimeout(() => void loadPetalScene(), 1500);
+    return () => window.clearTimeout(id);
+  }, [can3D, reduce]);
 
   const name = (text: string, delay: number) => (
     <span className="block overflow-hidden">
@@ -197,7 +223,20 @@ export default function CoverHero() {
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[18%] bg-gradient-to-t from-night/90 to-transparent" />
       <motion.div className="pointer-events-none absolute inset-0 bg-night" style={{ opacity: veil }} />
 
-      {opened && !reduce && <Petals tx={tilt.x} ty={tilt.y} />}
+      {opened && !reduce && webgl && (
+        <motion.div
+          aria-hidden
+          className="pointer-events-none absolute inset-0"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.6, duration: 1.8 }}
+        >
+          <SceneBoundary onError={() => setSceneFailed(true)}>
+            <PetalScene running={onScreen} variant="cover" tilt />
+          </SceneBoundary>
+        </motion.div>
+      )}
+      {opened && !reduce && !webgl && <Petals tx={tilt.x} ty={tilt.y} />}
 
       {/* Headline copy */}
       <motion.div

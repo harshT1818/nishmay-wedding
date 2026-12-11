@@ -1,13 +1,17 @@
 "use client";
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import type { MotionValue } from "framer-motion";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 
+import { useTilt } from "@/components/kankotri/motion3d";
+
 /*
- * Finale: marigold and rose petals drifting down through the footer, with
- * gold dust rising. Every petal is one instance of a single mesh; its shape,
- * colour, veins and translucency are drawn in the shader.
+ * Marigold and rose petals drifting down: over the cover once the card opens,
+ * and through the finale with gold dust rising. Every petal is one instance of
+ * a single mesh; its shape, colour, veins and translucency are drawn in the
+ * shader.
  */
 
 /* ------------------------------------------------------------------ */
@@ -56,6 +60,7 @@ const PETAL_FRAGMENT = /* glsl */ `
   uniform vec3 uLightColor;
   uniform vec3 uAmbient;
   uniform vec3 uFog;
+  uniform float uHaze;
   varying vec2 vUv;
   varying vec3 vNormal;
   varying vec3 vWorld;
@@ -111,12 +116,12 @@ const PETAL_FRAGMENT = /* glsl */ `
     vec3 lit = col * (uAmbient + diff * uLightColor) + col * through * 0.55 * uLightColor + sheen * uLightColor;
 
     // Distant petals sink into the evening air.
-    float haze = smoothstep(5.5, 9.5, vDepth) * 0.35;
+    float haze = smoothstep(5.5, 9.5, vDepth) * uHaze;
     gl_FragColor = vec4(mix(lit, uFog, haze), mask);
   }
 `;
 
-function makePetals(count: number) {
+function makePetals(count: number, fog: string, haze: number) {
   const geo = new THREE.PlaneGeometry(1, 1, 10, 10);
   const types = new Float32Array(count);
   const colors = new Float32Array(count * 3);
@@ -145,7 +150,8 @@ function makePetals(count: number) {
       uLightDir: { value: new THREE.Vector3(0.35, 0.85, 0.55).normalize() },
       uLightColor: { value: new THREE.Color(1.0, 0.9, 0.76) },
       uAmbient: { value: new THREE.Color(0.3, 0.36, 0.36) },
-      uFog: { value: new THREE.Color("#0f3a38").convertLinearToSRGB() },
+      uFog: { value: new THREE.Color(fog).convertLinearToSRGB() },
+      uHaze: { value: haze },
     },
   });
   return { geometry: geo, material: mat, types };
@@ -190,10 +196,10 @@ function newPetal(w: number, h: number, rose: boolean, anywhere: boolean): Petal
   };
 }
 
-function Petals({ count }: { count: number }) {
+function Petals({ count, fog, haze }: { count: number; fog: string; haze: number }) {
   const mesh = useRef<THREE.InstancedMesh | null>(null);
   const viewport = useThree((s) => s.viewport);
-  const { geometry, material, types } = useMemo(() => makePetals(count), [count]);
+  const { geometry, material, types } = useMemo(() => makePetals(count, fog, haze), [count, fog, haze]);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const petals = useRef<Petal[]>([]);
 
@@ -336,17 +342,53 @@ function Dust({ count }: { count: number }) {
   return <points ref={points} geometry={geometry} material={material} frustumCulled={false} />;
 }
 
-function Scene() {
+/**
+ * Slides the camera a little with the mouse or phone tilt. Near petals then
+ * shift more than far ones, the same depth cue as the cover's layers.
+ */
+function Parallax({ x, y }: { x: MotionValue<number>; y: MotionValue<number> }) {
+  useFrame((state, dt) => {
+    const k = 1 - Math.exp(-Math.min(dt, 0.05) * 4);
+    const cam = state.camera;
+    cam.position.x += (x.get() * 0.1 - cam.position.x) * k;
+    cam.position.y += (-y.get() * 0.07 - cam.position.y) * k;
+  });
+  return null;
+}
+
+const VARIANTS = {
+  // A full shower with rising gold dust, against the deep teal footer.
+  finale: { petals: [55, 100], dust: [50, 90], fog: "#0f3a38", haze: 0.35 },
+  // A lighter fall that keeps the names in the medallion clear.
+  cover: { petals: [22, 38], dust: [0, 0], fog: "#0a2625", haze: 0.22 },
+} as const;
+
+type Variant = keyof typeof VARIANTS;
+
+function Scene({ variant, tilt }: { variant: Variant; tilt?: { x: MotionValue<number>; y: MotionValue<number> } }) {
   const portrait = useThree((s) => s.size.height > s.size.width);
+  const v = VARIANTS[variant];
+  const pick = (pair: readonly [number, number]) => (portrait ? pair[0] : pair[1]);
   return (
     <>
-      <Petals count={portrait ? 55 : 100} />
-      <Dust count={portrait ? 50 : 90} />
+      <Petals count={pick(v.petals)} fog={v.fog} haze={v.haze} />
+      {pick(v.dust) > 0 && <Dust count={pick(v.dust)} />}
+      {tilt && <Parallax x={tilt.x} y={tilt.y} />}
     </>
   );
 }
 
-export default function PetalScene({ running }: { running: boolean }) {
+export default function PetalScene({
+  running,
+  variant = "finale",
+  tilt = false,
+}: {
+  running: boolean;
+  variant?: Variant;
+  /** Follow the mouse or phone tilt with a little parallax. */
+  tilt?: boolean;
+}) {
+  const shared = useTilt(tilt && running);
   return (
     <Canvas
       dpr={[1, 1.5]}
@@ -355,7 +397,7 @@ export default function PetalScene({ running }: { running: boolean }) {
       gl={{ antialias: true, alpha: true, powerPreference: "low-power" }}
       aria-hidden
     >
-      <Scene />
+      <Scene variant={variant} tilt={tilt ? shared : undefined} />
     </Canvas>
   );
 }
