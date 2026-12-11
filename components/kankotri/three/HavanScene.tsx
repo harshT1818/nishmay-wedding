@@ -5,6 +5,8 @@ import type { MotionValue } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 
+import Fire from "@/components/kankotri/three/Fire";
+
 /*
  * Saptapadi in 3D: a stepped havan kund with a living fire, and seven
  * footprints on a circle around it. Scrolling walks the camera from one
@@ -71,20 +73,6 @@ function useFootprintTexture() {
   return tex;
 }
 
-function radialTexture(inner: string, outer: string) {
-  const c = document.createElement("canvas");
-  c.width = c.height = 128;
-  const g = c.getContext("2d")!;
-  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grad.addColorStop(0, inner);
-  grad.addColorStop(1, outer);
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 128, 128);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
 /* ------------------------------------------------------------------ */
 /* Havan kund                                                          */
 /* ------------------------------------------------------------------ */
@@ -129,7 +117,6 @@ function buildTiers() {
 
 function Kund() {
   const parts = useMemo(() => buildTiers(), []);
-  const logs = useMemo(() => new THREE.BoxGeometry(0.95, 0.09, 0.12), []);
 
   useEffect(
     () => () => {
@@ -137,9 +124,8 @@ function Kund() {
         p.body.dispose();
         p.trim.dispose();
       });
-      logs.dispose();
     },
-    [parts, logs],
+    [parts],
   );
 
   return (
@@ -154,180 +140,6 @@ function Kund() {
           </mesh>
         </group>
       ))}
-      {/* Glowing ember bed and crossed samidha (wood) inside the pit */}
-      <mesh rotation-x={-Math.PI / 2} position-y={0.02}>
-        <planeGeometry args={[PIT, PIT]} />
-        <meshStandardMaterial color="#2a0d05" emissive="#ff5a14" emissiveIntensity={1.4} />
-      </mesh>
-      {[0, 1, 2, 3].map((i) => (
-        <mesh
-          key={i}
-          geometry={logs}
-          position={[0, 0.08 + i * 0.075, 0]}
-          rotation-y={(i * Math.PI) / 2 + (i % 2 ? 0.2 : -0.15)}
-        >
-          <meshStandardMaterial color="#3b1e10" emissive="#ff4a10" emissiveIntensity={0.35} roughness={1} />
-        </mesh>
-      ))}
-    </group>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Fire: GPU particles, so it costs one draw call                      */
-/* ------------------------------------------------------------------ */
-
-const fireVertex = /* glsl */ `
-  uniform float uTime;
-  uniform float uIntensity;
-  uniform float uPixelRatio;
-  uniform float uHeight;
-  uniform float uSize;
-  attribute float aSeed;
-  attribute float aSpeed;
-  attribute vec2 aOffset;
-  varying float vLife;
-  void main() {
-    float life = fract(uTime * aSpeed + aSeed);
-    vLife = life;
-    float narrow = 1.0 - life * 0.85;
-    vec3 p = vec3(aOffset.x * narrow, life * uHeight * (0.7 + uIntensity * 0.6), aOffset.y * narrow);
-    p.x += sin(uTime * 3.1 + aSeed * 23.0) * 0.07 * life;
-    p.z += cos(uTime * 2.7 + aSeed * 17.0) * 0.07 * life;
-    vec4 mv = modelViewMatrix * vec4(p, 1.0);
-    gl_Position = projectionMatrix * mv;
-    gl_PointSize = ((1.0 - life) * uSize + 4.0) * uPixelRatio * (4.0 / -mv.z);
-  }
-`;
-
-const fireFragment = /* glsl */ `
-  uniform vec3 uHot;
-  uniform vec3 uMid;
-  uniform vec3 uCool;
-  varying float vLife;
-  void main() {
-    float d = length(gl_PointCoord - 0.5);
-    if (d > 0.5) discard;
-    float soft = smoothstep(0.5, 0.0, d);
-    vec3 col = mix(uHot, uMid, smoothstep(0.0, 0.4, vLife));
-    col = mix(col, uCool, smoothstep(0.4, 1.0, vLife));
-    gl_FragColor = vec4(col, soft * (1.0 - vLife) * 0.85);
-  }
-`;
-
-type ParticleSpec = {
-  count: number;
-  radius: number;
-  height: number;
-  size: number;
-  speed: [number, number];
-  colors: [string, string, string];
-};
-
-function makeParticles({ count, radius, height, size, speed, colors }: ParticleSpec) {
-    const geo = new THREE.BufferGeometry();
-    const seeds = new Float32Array(count);
-    const speeds = new Float32Array(count);
-    const offsets = new Float32Array(count * 2);
-    for (let i = 0; i < count; i += 1) {
-      seeds[i] = Math.random();
-      speeds[i] = speed[0] + Math.random() * (speed[1] - speed[0]);
-      const r = Math.sqrt(Math.random()) * radius;
-      const a = Math.random() * Math.PI * 2;
-      offsets[i * 2] = Math.cos(a) * r;
-      offsets[i * 2 + 1] = Math.sin(a) * r;
-    }
-    geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(count * 3), 3));
-    geo.setAttribute("aSeed", new THREE.BufferAttribute(seeds, 1));
-    geo.setAttribute("aSpeed", new THREE.BufferAttribute(speeds, 1));
-    geo.setAttribute("aOffset", new THREE.BufferAttribute(offsets, 2));
-    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, height / 2, 0), height + radius);
-    const mat = new THREE.ShaderMaterial({
-      vertexShader: fireVertex,
-      fragmentShader: fireFragment,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      uniforms: {
-        uTime: { value: 0 },
-        uIntensity: { value: 0.3 },
-        uPixelRatio: { value: 1 },
-        uHeight: { value: height },
-        uSize: { value: size },
-        uHot: { value: new THREE.Color(colors[0]) },
-        uMid: { value: new THREE.Color(colors[1]) },
-        uCool: { value: new THREE.Color(colors[2]) },
-      },
-    });
-    return { geometry: geo, material: mat };
-}
-
-function Particles({ spec, progress }: { spec: ParticleSpec; progress: MotionValue<number> }) {
-  const points = useRef<THREE.Points | null>(null);
-  const { geometry, material } = useMemo(() => makeParticles(spec), [spec]);
-
-  useEffect(
-    () => () => {
-      geometry.dispose();
-      material.dispose();
-    },
-    [geometry, material],
-  );
-
-  useFrame((state) => {
-    const mat = points.current?.material as THREE.ShaderMaterial | undefined;
-    if (!mat) return;
-    mat.uniforms.uTime.value = state.clock.elapsedTime;
-    mat.uniforms.uIntensity.value = intensityAt(progress.get());
-    mat.uniforms.uPixelRatio.value = state.viewport.dpr;
-  });
-
-  return <points ref={points} geometry={geometry} material={material} frustumCulled={false} />;
-}
-
-const FLAMES: ParticleSpec = {
-  count: 320,
-  radius: 0.38,
-  height: 1.5,
-  size: 30,
-  speed: [0.7, 1.2],
-  colors: ["#fff1b8", "#ff9a2e", "#b8240c"],
-};
-const EMBERS: ParticleSpec = {
-  count: 46,
-  radius: 0.45,
-  height: 3.6,
-  size: 5,
-  speed: [0.18, 0.32],
-  colors: ["#ffd27a", "#ff8a2a", "#ff5a14"],
-};
-
-function Fire({ progress }: { progress: MotionValue<number> }) {
-  const light = useRef<THREE.PointLight | null>(null);
-  const glow = useRef<THREE.Sprite | null>(null);
-  const glowTex = useMemo(() => radialTexture("rgba(255,160,70,0.9)", "rgba(255,90,20,0)"), []);
-  useEffect(() => () => glowTex.dispose(), [glowTex]);
-
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime;
-    const k = intensityAt(progress.get());
-    // Layered sines read as an irregular flicker.
-    const flicker = 0.82 + Math.sin(t * 9.1) * 0.06 + Math.sin(t * 15.7 + 1.3) * 0.05 + Math.sin(t * 4.3) * 0.07;
-    if (light.current) light.current.intensity = (5 + k * 9) * flicker;
-    if (glow.current) {
-      const s = (2.2 + k * 1.6) * (0.95 + flicker * 0.06);
-      glow.current.scale.set(s, s * 1.15, 1);
-    }
-  });
-
-  return (
-    <group position-y={0.3}>
-      <pointLight ref={light} color="#ff9a3c" position={[0, 1.2, 0]} distance={14} decay={1.6} />
-      <sprite ref={glow} position-y={0.55}>
-        <spriteMaterial map={glowTex} transparent depthWrite={false} blending={THREE.AdditiveBlending} />
-      </sprite>
-      <Particles spec={FLAMES} progress={progress} />
-      <Particles spec={EMBERS} progress={progress} />
     </group>
   );
 }
@@ -471,7 +283,7 @@ function Walk({ progress }: { progress: MotionValue<number> }) {
     // the top and bottom, so the kund must fit the middle band.
     const halfV = THREE.MathUtils.degToRad(fov / 2);
     const fitWidth = (PATH_R + 0.4) / Math.tan(halfH);
-    const fitHeight = 3.3 / Math.tan(halfV);
+    const fitHeight = 4.1 / Math.tan(halfV); // room for the fire at full height
     const fit = THREE.MathUtils.clamp(Math.max(fitWidth, fitHeight), 6.5, 13);
     const r = fit + lift.current * 2;
     const h = fit * 0.5 + lift.current * 2.6;
@@ -530,7 +342,7 @@ export default function HavanScene({
         <meshBasicMaterial color={COLORS.sindoor} transparent opacity={0.8} />
       </mesh>
       <Kund />
-      <Fire progress={progress} />
+      <Fire pit={PIT} level={() => intensityAt(progress.get())} />
       <Path active={active} />
       <Footprints active={active} />
       <Walk progress={progress} />
