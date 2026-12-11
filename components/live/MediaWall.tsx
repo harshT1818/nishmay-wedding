@@ -6,7 +6,9 @@ import {
 } from "react";
 
 import {
+  Images,
   Play,
+  Sparkles,
   Star,
 } from "lucide-react";
 
@@ -22,9 +24,7 @@ type MediaWallProps = {
 
 type MediaRowProps = {
   media: LiveMedia[];
-  direction:
-    | "left"
-    | "right";
+  direction: "left" | "right";
   duration: number;
   onOpen: (
     item: LiveMedia,
@@ -43,7 +43,7 @@ function MediaItem({
       type="button"
       onClick={onOpen}
       aria-label="Open wedding moment"
-      className="group relative h-[112px] shrink-0 overflow-hidden rounded-[8px] bg-[#e9e0d7] text-left outline-none focus-visible:ring-2 focus-visible:ring-[#b45e43] sm:h-[145px] lg:h-[165px]"
+      className="group relative h-[118px] shrink-0 overflow-hidden rounded-[10px] bg-[#e8ded1] text-left outline-none ring-offset-2 ring-offset-[#f7f0e5] focus-visible:ring-2 focus-visible:ring-[#b45e43] sm:h-[150px] lg:h-[174px]"
     >
       {item.mediaType ===
       "photo" ? (
@@ -57,7 +57,7 @@ function MediaItem({
           loading="lazy"
           decoding="async"
           draggable={false}
-          className="h-full w-auto max-w-none object-contain transition-transform duration-500 group-hover:scale-[1.015]"
+          className="h-full w-auto max-w-none object-contain transition duration-700 ease-out group-hover:scale-[1.025]"
         />
       ) : (
         <>
@@ -70,9 +70,9 @@ function MediaItem({
           />
 
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/10">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full border border-white/50 bg-black/25 text-white backdrop-blur-sm">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full border border-white/60 bg-black/30 text-white shadow-lg backdrop-blur-md">
               <Play
-                size={14}
+                size={15}
                 fill="currentColor"
               />
             </div>
@@ -80,17 +80,19 @@ function MediaItem({
         </>
       )}
 
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent opacity-75 transition-opacity duration-500 group-hover:opacity-100" />
+
       {(item.caption ||
         item.guestName) && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent px-2.5 pb-2 pt-7">
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 px-2.5 pb-2.5 pt-8">
           {item.caption && (
-            <p className="max-w-[220px] truncate text-[10px] leading-4 text-white">
+            <p className="max-w-[220px] truncate text-[10px] font-medium leading-4 text-white">
               {item.caption}
             </p>
           )}
 
           {item.guestName && (
-            <p className="mt-0.5 text-[7px] uppercase tracking-[0.14em] text-white/65">
+            <p className="mt-0.5 truncate text-[7px] font-semibold uppercase tracking-[0.14em] text-white/70">
               {item.guestName}
             </p>
           )}
@@ -98,9 +100,9 @@ function MediaItem({
       )}
 
       {item.isFeatured && (
-        <div className="pointer-events-none absolute left-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#f6f0e6]/90 text-[#b45e43] backdrop-blur-sm">
+        <div className="pointer-events-none absolute left-2 top-2 flex h-6 w-6 items-center justify-center rounded-full border border-white/30 bg-[#fff8ec]/90 text-[#b45e43] shadow-sm backdrop-blur">
           <Star
-            size={11}
+            size={10}
             fill="currentColor"
           />
         </div>
@@ -120,11 +122,10 @@ function MediaRow({
   }
 
   return (
-    <div className="media-row relative overflow-hidden">
+    <div className="media-row relative overflow-hidden py-[1px]">
       <div
-        className={`flex w-max items-center gap-2 sm:gap-2.5 ${
-          direction ===
-          "left"
+        className={`flex w-max items-center gap-2 ${
+          direction === "left"
             ? "media-track-left"
             : "media-track-right"
         }`}
@@ -133,17 +134,15 @@ function MediaRow({
             `${duration}s`,
         }}
       >
-        {media.map(
-          (item) => (
-            <MediaItem
-              key={item.id}
-              item={item}
-              onOpen={() =>
-                onOpen(item)
-              }
-            />
-          ),
-        )}
+        {media.map((item) => (
+          <MediaItem
+            key={item.id}
+            item={item}
+            onOpen={() =>
+              onOpen(item)
+            }
+          />
+        ))}
       </div>
     </div>
   );
@@ -155,9 +154,10 @@ export default function MediaWall({
   const [
     lightboxIndex,
     setLightboxIndex,
-  ] = useState<
-    number | null
-  >(null);
+  ] =
+    useState<number | null>(
+      null,
+    );
 
   const sortedMedia =
     useMemo(() => {
@@ -189,55 +189,34 @@ export default function MediaWall({
       );
     }, [media]);
 
-  const rows =
-    useMemo(() => {
-      const row1:
-        LiveMedia[] =
-        [];
+  const rows = useMemo(() => {
+    const row1: LiveMedia[] =
+      [];
+    const row2: LiveMedia[] =
+      [];
+    const row3: LiveMedia[] =
+      [];
 
-      const row2:
-        LiveMedia[] =
-        [];
+    sortedMedia.forEach(
+      (item, index) => {
+        if (index % 3 === 0) {
+          row1.push(item);
+        } else if (
+          index % 3 === 1
+        ) {
+          row2.push(item);
+        } else {
+          row3.push(item);
+        }
+      },
+    );
 
-      const row3:
-        LiveMedia[] =
-        [];
-
-      sortedMedia.forEach(
-        (
-          item,
-          index,
-        ) => {
-          if (
-            index % 3 ===
-            0
-          ) {
-            row1.push(
-              item,
-            );
-          } else if (
-            index % 3 ===
-            1
-          ) {
-            row2.push(
-              item,
-            );
-          } else {
-            row3.push(
-              item,
-            );
-          }
-        },
-      );
-
-      return [
-        row1,
-        row2,
-        row3,
-      ];
-    }, [
-      sortedMedia,
-    ]);
+    return [
+      row1,
+      row2,
+      row3,
+    ];
+  }, [sortedMedia]);
 
   function openMedia(
     item: LiveMedia,
@@ -250,50 +229,97 @@ export default function MediaWall({
       );
 
     if (index !== -1) {
-      setLightboxIndex(
-        index,
-      );
+      setLightboxIndex(index);
     }
   }
 
   if (
-    sortedMedia.length ===
-    0
+    sortedMedia.length === 0
   ) {
-    return null;
+    return (
+      <section className="px-5 py-10 sm:px-6">
+        <div className="mx-auto max-w-3xl border-y border-[#35151c]/10 py-11 text-center">
+          <Images
+            size={23}
+            strokeWidth={1.4}
+            className="mx-auto text-[#b45e43]"
+          />
+
+          <p className="mt-4 text-[9px] font-bold uppercase tracking-[0.28em] text-[#b45e43]">
+            Moments
+          </p>
+
+          <h2 className="font-display mt-2 text-3xl tracking-[-0.045em] text-[#35151c]">
+            The story begins here.
+          </h2>
+
+          <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[#76686a]">
+            Photos and videos from
+            the celebration will
+            begin appearing here.
+          </p>
+        </div>
+      </section>
+    );
   }
 
   return (
     <>
-      <section className="overflow-hidden py-7 sm:py-9">
+      <section className="overflow-hidden pb-8 pt-7 sm:pb-11 sm:pt-9">
         <div className="px-5 sm:px-6">
-          <div className="mx-auto max-w-5xl text-center">
-            <p className="text-[9px] uppercase tracking-[0.3em] text-[#b45e43]">
-              Captured today
-            </p>
+          <div className="mx-auto max-w-5xl">
+            <div className="flex items-end justify-between gap-6">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Sparkles
+                    size={13}
+                    className="text-[#b45e43]"
+                  />
 
-            <h2 className="font-display mt-2 text-3xl tracking-[-0.04em] text-[#35151c] sm:text-4xl">
-              Moments from the celebration.
-            </h2>
+                  <p className="text-[9px] font-bold uppercase tracking-[0.28em] text-[#b45e43]">
+                    Live moments
+                  </p>
+                </div>
 
-            <p className="mx-auto mt-2 max-w-md text-sm leading-5 text-[#76686a]">
-              Shared by friends
-              and family as the
-              celebration unfolds.
+                <h2 className="font-display mt-2 max-w-xl text-[clamp(2.3rem,7vw,4rem)] leading-[0.95] tracking-[-0.055em] text-[#35151c]">
+                  From everyone,
+                  <span className="font-editorial ml-2 italic text-[#b45e43]">
+                    live.
+                  </span>
+                </h2>
+              </div>
+
+              <div className="hidden pb-1 text-right sm:block">
+                <p className="font-display text-2xl text-[#35151c]">
+                  {
+                    sortedMedia.length
+                  }
+                </p>
+
+                <p className="text-[8px] uppercase tracking-[0.18em] text-[#76686a]">
+                  moments shared
+                </p>
+              </div>
+            </div>
+
+            <p className="mt-3 max-w-md text-[13px] leading-5 text-[#76686a]">
+              Photos and videos
+              captured by the people
+              living the celebration.
             </p>
           </div>
         </div>
 
-        <div className="relative mt-6 sm:mt-7">
-          <div className="pointer-events-none absolute inset-y-0 left-0 z-20 w-8 bg-gradient-to-r from-[#f6f0e6] to-transparent sm:w-20" />
+        <div className="relative mt-5 sm:mt-7">
+          <div className="pointer-events-none absolute inset-y-0 left-0 z-20 w-7 bg-gradient-to-r from-[#f7f0e5] via-[#f7f0e5]/80 to-transparent sm:w-20" />
 
-          <div className="pointer-events-none absolute inset-y-0 right-0 z-20 w-8 bg-gradient-to-l from-[#f6f0e6] to-transparent sm:w-20" />
+          <div className="pointer-events-none absolute inset-y-0 right-0 z-20 w-7 bg-gradient-to-l from-[#f7f0e5] via-[#f7f0e5]/80 to-transparent sm:w-20" />
 
-          <div className="space-y-2 sm:space-y-2.5">
+          <div className="space-y-2">
             <MediaRow
               media={rows[0]}
               direction="left"
-              duration={70}
+              duration={68}
               onOpen={
                 openMedia
               }
@@ -302,7 +328,7 @@ export default function MediaWall({
             <MediaRow
               media={rows[1]}
               direction="right"
-              duration={76}
+              duration={75}
               onOpen={
                 openMedia
               }
@@ -319,11 +345,21 @@ export default function MediaWall({
           </div>
         </div>
 
+        <div className="mt-4 flex items-center justify-center gap-2 sm:hidden">
+          <span className="h-px w-8 bg-[#b99155]/40" />
+
+          <p className="text-[8px] uppercase tracking-[0.18em] text-[#8d7c7e]">
+            {sortedMedia.length} moments shared
+          </p>
+
+          <span className="h-px w-8 bg-[#b99155]/40" />
+        </div>
+
         <style jsx global>{`
           @keyframes mediaTrackLeft {
             from {
               transform: translateX(
-                100vw
+                90vw
               );
             }
 
@@ -343,7 +379,7 @@ export default function MediaWall({
 
             to {
               transform: translateX(
-                100vw
+                90vw
               );
             }
           }
@@ -351,29 +387,29 @@ export default function MediaWall({
           .media-track-left {
             animation-name:
               mediaTrackLeft;
-
             animation-timing-function:
               linear;
-
             animation-iteration-count:
               infinite;
-
-            will-change:
-              transform;
+            will-change: transform;
           }
 
           .media-track-right {
             animation-name:
               mediaTrackRight;
-
             animation-timing-function:
               linear;
-
             animation-iteration-count:
               infinite;
+            will-change: transform;
+          }
 
-            will-change:
-              transform;
+          .media-row:hover
+            .media-track-left,
+          .media-row:hover
+            .media-track-right {
+            animation-play-state:
+              paused;
           }
 
           @media (
@@ -387,15 +423,18 @@ export default function MediaWall({
 
             .media-row {
               overflow-x: auto;
+              scrollbar-width: none;
+            }
+
+            .media-row::-webkit-scrollbar {
+              display: none;
             }
           }
         `}</style>
       </section>
 
       <MediaLightbox
-        media={
-          sortedMedia
-        }
+        media={sortedMedia}
         activeIndex={
           lightboxIndex
         }

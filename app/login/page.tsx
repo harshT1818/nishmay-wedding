@@ -41,21 +41,30 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#f7f4ef] px-6 text-[#321f24]">
+    <main className="admin-ui relative flex min-h-screen items-center justify-center overflow-hidden bg-[#0b2b2a] px-4 py-10 text-[#0b2b2a]">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 [background:radial-gradient(60%_50%_at_50%_0%,#175250_0%,transparent_70%),radial-gradient(40%_40%_at_100%_100%,rgba(140,28,46,0.45)_0%,transparent_70%)]"
+      />
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-md rounded-3xl border border-[#ddd1c8] bg-white p-8 shadow-sm"
+        className="relative w-full max-w-md rounded-2xl bg-white p-7 shadow-[0_30px_80px_rgba(0,0,0,0.35)] sm:p-9"
       >
-        <p className="text-xs uppercase tracking-[0.3em] text-[#8b646d]">
-          NishMay
-        </p>
+        <div className="flex items-center gap-3">
+          <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#0b2b2a] text-sm font-semibold text-[#f0cf86]">
+            NM
+          </span>
+          <p className="text-sm font-semibold text-[#0f6b64]">
+            NishMay wedding admin
+          </p>
+        </div>
 
-        <h1 className="mt-3 text-3xl font-semibold">
-          Admin Login
+        <h1 className="admin-display mt-6 text-[2.5rem] leading-none">
+          Sign in
         </h1>
 
-        <p className="mt-2 text-sm text-[#75686b]">
-          Wedding management access
+        <p className="mt-2 text-sm text-[#4b6261]">
+          Manage guests, invitations, events and the live wall.
         </p>
 
         <div className="mt-8">
@@ -75,7 +84,7 @@ export default function LoginPage() {
             onChange={(event) =>
               setEmail(event.target.value)
             }
-            className="mt-2 w-full rounded-xl border border-[#d8cbc5] px-4 py-3 outline-none focus:border-[#321f24]"
+            className="mt-2 min-h-12 w-full rounded-xl border px-4 py-3"
           />
         </div>
 
@@ -96,7 +105,7 @@ export default function LoginPage() {
             onChange={(event) =>
               setPassword(event.target.value)
             }
-            className="mt-2 w-full rounded-xl border border-[#d8cbc5] px-4 py-3 outline-none focus:border-[#321f24]"
+            className="mt-2 min-h-12 w-full rounded-xl border px-4 py-3"
           />
         </div>
 
@@ -112,9 +121,9 @@ export default function LoginPage() {
         <button
           type="submit"
           disabled={loading}
-          className="mt-7 w-full rounded-xl bg-[#321f24] px-5 py-3 font-medium text-white disabled:cursor-not-allowed disabled:opacity-60"
+          className="mt-7 min-h-12 w-full rounded-xl bg-[#0f6b64] px-5 py-3 font-semibold text-white transition hover:bg-[#0b4f4a] disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {loading ? "Signing in..." : "Sign in"}
+          {loading ? "Signing in…" : "Sign in"}
         </button>
       </form>
     </main>

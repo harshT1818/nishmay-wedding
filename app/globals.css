@@ -127,3 +127,247 @@ button {
     transition-duration: 0.01ms !important;
   }
 }
+/* =========================================================
+   Kankotri theme — jewel tones lifted from the printed card
+   ========================================================= */
+
+@theme {
+  --color-night: #0a2625;
+  --color-teal: #0f3a38;
+  --color-teal-2: #175250;
+  --color-peacock: #1d6a5f;
+  --color-sindoor: #8c1c2e;
+  --color-sindoor-deep: #4f0c18;
+  --color-maroon: #6a1423;
+  --color-gold: #d4aa5a;
+  --color-gold-bright: #f0cf86;
+  --color-gold-deep: #9a7334;
+  --color-rose: #e8a598;
+  --color-ivory: #fbf3e4;
+  --color-ink: #3a0a14;
+  --color-olive: #5d5a22;
+  --color-henna: #3f5a2c;
+  --color-saffron: #a0521d;
+}
+
+.k-sans {
+  font-family: var(--font-k-sans), system-ui, sans-serif;
+}
+
+.k-display {
+  font-family: var(--font-display), Georgia, serif;
+  /* Lining figures: dates, times and countdowns must line up */
+  font-variant-numeric: lining-nums;
+}
+
+.k-caps {
+  font-family: var(--font-caps), Georgia, serif;
+  text-transform: uppercase;
+}
+
+.k-script {
+  font-family: var(--font-script), cursive;
+}
+
+.k-sanskrit {
+  font-family: var(--font-sanskrit), serif;
+}
+
+/* Gujarati: switch to proper Gujarati faces and drop latin tracking */
+:lang(gu) {
+  font-family: var(--font-gu-body), sans-serif;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.k-display:lang(gu),
+.k-display :lang(gu),
+.k-caps:lang(gu),
+.k-caps :lang(gu),
+.k-script:lang(gu),
+.k-script :lang(gu),
+.k-gu-display {
+  font-family: var(--font-gu-display), sans-serif;
+  font-style: normal;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.k-script :lang(gu),
+.k-script:lang(gu) {
+  font-weight: 600;
+}
+
+/* Small caps labels are unreadable in Gujarati at latin sizes */
+.k-caps :lang(gu),
+.k-caps:lang(gu) {
+  font-size: 1.2em;
+  font-weight: 600;
+}
+
+.k-gu {
+  font-family: var(--font-gu-body), sans-serif;
+  letter-spacing: normal;
+}
+
+/* Gold diamond lattice — the card's border, as a repeating band */
+.k-lattice {
+  height: 14px;
+  background-color: #4f0c18;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='M7 1 13 7 7 13 1 7Z' fill='none' stroke='%23d4aa5a' stroke-width='1'/%3E%3Ccircle cx='7' cy='7' r='1.4' fill='%23f0cf86'/%3E%3C/svg%3E");
+  background-size: 14px 14px;
+  border-block: 1px solid #d4aa5a;
+}
+
+.k-lattice--teal {
+  background-color: #0a2625;
+}
+
+/* Jaali screen used on the entrance doors */
+.k-jaali {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Cg fill='none' stroke='%23d4aa5a' stroke-opacity='.32' stroke-width='1'%3E%3Cpath d='M24 2 46 24 24 46 2 24Z'/%3E%3Ccircle cx='24' cy='24' r='9'/%3E%3Cpath d='M24 15v18M15 24h18'/%3E%3C/g%3E%3Ccircle cx='24' cy='24' r='2' fill='%23f0cf86' fill-opacity='.5'/%3E%3C/svg%3E");
+  background-size: 48px 48px;
+}
+
+/* Card line-art used as a tintable mask: colour = currentColor */
+.k-icon {
+  display: inline-block;
+  background-color: currentColor;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+
+.k-gold-text {
+  background: linear-gradient(
+    100deg,
+    #9a7334 0%,
+    #f0cf86 28%,
+    #d4aa5a 52%,
+    #fff1c8 64%,
+    #b88a3e 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.k-focus:focus-visible {
+  outline: 2px solid #f0cf86;
+  outline-offset: 3px;
+}
+
+@keyframes k-flicker {
+  0%,
+  100% {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  70% {
+    opacity: 0.9;
+    transform: scale(0.97);
+  }
+}
+
+.k-flicker {
+  animation: k-flicker 2.4s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+
+@keyframes k-sheen {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.k-sheen {
+  background-size: 200% 100%;
+  animation: k-sheen 6s linear infinite;
+}
+
+/* ------------------------------------------------------------------ */
+/* Admin workspace: cool teal neutrals, gold + sindoor accents          */
+/* ------------------------------------------------------------------ */
+@theme {
+  --color-adm-rail: #0b2b2a;
+  --color-adm-rail-2: #12403d;
+  --color-adm-ink: #0b2b2a;
+  --color-adm-ink-2: #2c4543;
+  --color-adm-muted: #4b6261;
+  --color-adm-faint: #586d6b;
+  --color-adm-line: #d5e0df;
+  --color-adm-line-strong: #839795; /* 3:1 on white: form-control borders (WCAG 1.4.11) */
+  --color-adm-line-soft: #e4ecec;
+  --color-adm-canvas: #eef2f2;
+  --color-adm-subtle: #f4f8f8;
+  --color-adm-primary: #0f6b64;
+  --color-adm-primary-deep: #0b4f4a;
+  --color-adm-primary-soft: #dcefec;
+  --color-adm-gold: #d4aa5a;
+  --color-adm-gold-ink: #7d5a12;
+  --color-adm-sindoor: #9b2335;
+  --color-adm-sindoor-soft: #f8e3e7;
+  --color-adm-ok: #0d6b4f;
+  --color-adm-ok-soft: #dcf2ea;
+  --color-adm-wait: #34557a;
+  --color-adm-wait-soft: #e5edf6;
+  --color-adm-warn: #a4520a;
+  --color-adm-danger: #b42318;
+  --color-adm-danger-soft: #fdecec;
+}
+
+.admin-ui,
+.admin-ui button,
+.admin-ui input,
+.admin-ui select,
+.admin-ui textarea {
+  font-family: var(--font-admin), ui-sans-serif, system-ui, sans-serif;
+}
+.admin-display {
+  font-family: var(--font-admin-display), Georgia, serif;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.admin-ui table,
+.admin-ui [data-num] { font-variant-numeric: tabular-nums; }
+.admin-ui :where(input:not([type=checkbox]):not([type=radio]), select, textarea) {
+  border: 1px solid var(--color-adm-line-strong);
+  background-color: #fff;
+  color: var(--color-adm-ink);
+  font-size: 16px;
+}
+.admin-ui :where(input, select, textarea)::placeholder { color: var(--color-adm-faint); }
+.admin-ui :where(input:not([type=checkbox]):not([type=radio]), select, textarea):focus {
+  outline: 2px solid var(--color-adm-primary);
+  outline-offset: 1px;
+  border-color: var(--color-adm-primary);
+}
+.admin-ui :where(input[type=checkbox], input[type=radio]) { accent-color: var(--color-adm-primary); }
+.admin-ui :where(button, a, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-adm-primary);
+  outline-offset: 2px;
+}
+/* On the dark rail the teal ring disappears (2.4:1); use gold there. */
+.admin-ui .adm-dark :where(button, a, [tabindex]):focus-visible { outline-color: var(--color-adm-gold); }
+.admin-ui :where(button):not(:disabled) { cursor: pointer; }
+.admin-ui :where(button):disabled { opacity: 0.55; cursor: not-allowed; }
+.admin-ui ::selection { background: #f0cf86; color: #0b2b2a; }
+@keyframes adm-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes adm-slide { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes adm-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.adm-in { animation: adm-in 0.22s ease-out both; }
+.adm-slide { animation: adm-slide 0.24s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.adm-pulse { animation: adm-pulse 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .adm-in, .adm-slide, .adm-pulse { animation: none; }
+}

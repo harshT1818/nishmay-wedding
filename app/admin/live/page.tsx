@@ -2,7 +2,10 @@ import {
   redirect,
 } from "next/navigation";
 
+import { ExternalLink } from "lucide-react";
+
 import LiveAdmin from "@/components/admin/LiveAdmin";
+import { ButtonLink, InlineAlert, PageHeader } from "@/components/admin/ui";
 import MediaModeration from "@/components/admin/MediaModeration";
 
 import {
@@ -21,9 +24,7 @@ export default async function AdminLivePage() {
     await getAdminUser();
 
   if (!admin) {
-    redirect(
-      "/admin/login",
-    );
+    redirect("/login");
   }
 
   const supabase =
@@ -215,39 +216,23 @@ export default async function AdminLivePage() {
     );
 
   return (
-    <main className="min-h-screen bg-[#f6f0e6] px-5 py-8 text-[#261b1d] sm:px-6 sm:py-12">
-      <div className="mx-auto max-w-4xl">
-        <div className="mb-8">
-          <p className="text-[10px] uppercase tracking-[0.25em] text-[#8b646d]">
-            #NishMayKiShaadi
-          </p>
-
-          <h1 className="mt-2 text-3xl font-semibold">
-            Wedding Live
-          </h1>
-
-          <p className="mt-2 text-sm text-[#786a6d]">
-            Control live events,
-            updates and guest
-            content.
-          </p>
+    <>
+      <PageHeader
+        title="Live"
+        description="Run the wedding day: what's happening now, announcements, and guests' photos."
+        actions={
+          <ButtonLink href="/live" external icon={<ExternalLink size={16} aria-hidden />}>
+            Open guests&apos; live page
+          </ButtonLink>
+        }
+      />
+      {(eventsResult.error || updatesResult.error || mediaResult.error) && (
+        <div className="mb-5">
+          <InlineAlert>Some live data couldn&apos;t be loaded. Refresh the page; if it keeps happening, check the server logs.</InlineAlert>
         </div>
-
-        <LiveAdmin
-          initialEvents={
-            events
-          }
-          initialUpdates={
-            updates
-          }
-        />
-
-        <MediaModeration
-          initialMedia={
-            media
-          }
-        />
-      </div>
-    </main>
+      )}
+      <LiveAdmin initialEvents={events} initialUpdates={updates} />
+      <MediaModeration initialMedia={media} />
+    </>
   );
 }

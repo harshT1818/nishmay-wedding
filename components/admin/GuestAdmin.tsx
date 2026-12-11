@@ -1,6 +1,42 @@
 "use client";
 
-import { useState } from "react";
+import {
+  Check,
+  CheckCircle2,
+  Copy,
+  Download,
+  ExternalLink,
+  Link2Off,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Power,
+  Search,
+  Send,
+  UserPlus,
+  Users,
+} from "lucide-react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+
+import { useToast } from "@/components/admin/toast";
+import {
+  Badge,
+  Button,
+  ButtonLink,
+  ConfirmDialog,
+  Drawer,
+  EmptyState,
+  Field,
+  FilterChips,
+  InlineAlert,
+  PageHeader,
+  Panel,
+  Stepper,
+  inputClass,
+  useCopy,
+  useOrigin,
+} from "@/components/admin/ui";
+import { formatEventDate, rsvpMeta } from "@/lib/admin/format";
 
 type WeddingEvent = {
   id: string;
@@ -27,923 +63,837 @@ type ManagedGuest = {
   max_guests: number;
   is_active: boolean;
   created_at: string;
-
   invitation: ManagedInvitation | null;
 };
+
+export type GuestFilter = "all" | "attending" | "declined" | "waiting" | "inactive" | "no-link";
 
 type GuestAdminProps = {
   guests: ManagedGuest[];
   events: WeddingEvent[];
+  initialFilter?: GuestFilter;
+  openCreate?: boolean;
 };
 
-export default function GuestAdmin({
-  guests: initialGuests,
+type DrawerState =
+  | { mode: "create" }
+  | { mode: "created"; guestId: string }
+  | { mode: "edit"; guestId: string }
+  | null;
+
+/* ------------------------------------------------------------------ */
+
+function guestState(guest: ManagedGuest): Exclude<GuestFilter, "all"> {
+  const inv = guest.invitation;
+  if (!inv || !inv.url) return "no-link";
+  if (inv.status !== "active") return "inactive";
+  if (inv.rsvpStatus === "attending") return "attending";
+  if (inv.rsvpStatus === "not_attending") return "declined";
+  return "waiting";
+}
+
+function whatsappHref(guest: ManagedGuest, origin: string) {
+  const message =
+    `Hi ${guest.display_name}! 💛\n\n` +
+    `We'd love for you to be a part of Nishita & Mayur's wedding celebrations.\n\n` +
+    `We've made a little invitation for you ✨\n` +
+    `${origin}${guest.invitation!.url!}\n\n` +
+    `15 February 2027\n` +
+    `#NishMayKiShaadi`;
+  return `https://wa.me/?text=${encodeURIComponent(message)}`;
+}
+
+async function readJson(response: Response) {
+  return response.json().catch(() => ({}));
+}
+
+/* ------------------------------------------------------------------ */
+/* Row menu                                                            */
+/* ------------------------------------------------------------------ */
+
+type MenuItem = { label: string; icon: React.ReactNode; onSelect: () => void; tone?: "danger" };
+
+function RowMenu({ label, items }: { label: string; items: MenuItem[] }) {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement | null>(null);
+  const button = useRef<HTMLButtonElement | null>(null);
+  const menuId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    const first = wrap.current?.querySelector<HTMLElement>('[role="menuitem"]');
+    first?.focus();
+    const onDown = (e: MouseEvent) => {
+      if (!wrap.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [open]);
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const nodes = Array.from(wrap.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
+    const at = nodes.indexOf(document.activeElement as HTMLElement);
+    if (e.key === "Escape") {
+      setOpen(false);
+      button.current?.focus();
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      nodes[(at + 1) % nodes.length]?.focus();
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      nodes[(at - 1 + nodes.length) % nodes.length]?.focus();
+    } else if (e.key === "Tab") {
+      setOpen(false);
+    }
+  };
+
+  return (
+    <div ref={wrap} className="relative" onKeyDown={onKeyDown}>
+      <button
+        ref={button}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        aria-label={label}
+        onClick={() => setOpen((o) => !o)}
+        className="grid h-11 w-11 place-items-center rounded-lg border border-adm-line bg-white text-adm-ink-2 transition hover:border-adm-primary hover:text-adm-primary lg:h-9 lg:w-9"
+      >
+        <MoreHorizontal size={16} aria-hidden />
+      </button>
+      {open && (
+        <div
+          id={menuId}
+          role="menu"
+          className="adm-in absolute right-0 top-11 z-30 w-56 overflow-hidden rounded-xl border border-adm-line bg-white py-1.5 shadow-[0_16px_40px_rgba(6,32,25,0.18)]"
+        >
+          {items.map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              onClick={() => {
+                setOpen(false);
+                item.onSelect();
+              }}
+              className={`flex min-h-10 w-full items-center gap-3 px-3.5 text-left text-sm outline-none hover:bg-adm-subtle focus:bg-adm-subtle ${
+                item.tone === "danger" ? "text-adm-danger" : "text-adm-ink"
+              }`}
+            >
+              {item.icon}
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Ceremony picker                                                     */
+/* ------------------------------------------------------------------ */
+
+function CeremonyPicker({
   events,
-}: GuestAdminProps) {
-  const [guests, setGuests] =
-    useState(initialGuests);
+  value,
+  onChange,
+  error,
+}: {
+  events: WeddingEvent[];
+  value: string[];
+  onChange: (ids: string[]) => void;
+  error?: string | null;
+}) {
+  const all = events.length > 0 && value.length === events.length;
+  const groupId = useId();
+  return (
+    <fieldset aria-labelledby={`${groupId}-label`} aria-describedby={error ? `${groupId}-error` : undefined}>
+      <div className="flex items-center justify-between gap-3">
+        <p id={`${groupId}-label`} className="text-sm font-medium text-adm-ink-2">
+          Invited to
+        </p>
+        <button
+          type="button"
+          onClick={() => onChange(all ? [] : events.map((e) => e.id))}
+          className="-my-2 min-h-10 rounded-lg px-2.5 text-[13px] font-medium text-adm-primary hover:bg-adm-primary-soft"
+        >
+          {all ? "Clear all" : "Select all"}
+        </button>
+      </div>
+      <div className="mt-2 grid gap-2">
+        {events.map((event) => {
+          const checked = value.includes(event.id);
+          return (
+            <label
+              key={event.id}
+              className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2.5 transition ${
+                checked ? "border-adm-primary bg-adm-primary-soft/60" : "border-adm-line hover:border-adm-primary/50"
+              }`}
+            >
+              <input
+                type="checkbox"
+                className="h-[18px] w-[18px] shrink-0"
+                checked={checked}
+                onChange={() => onChange(checked ? value.filter((id) => id !== event.id) : [...value, event.id])}
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium text-adm-ink">{event.name}</span>
+                <span className="block text-[13px] text-adm-muted">
+                  {[formatEventDate(event.date) ?? "Date to be set", event.location_name].filter(Boolean).join(" · ")}
+                </span>
+              </span>
+            </label>
+          );
+        })}
+      </div>
+      {error && (
+        <p id={`${groupId}-error`} className="mt-2 text-[13px] text-adm-danger">
+          {error}
+        </p>
+      )}
+    </fieldset>
+  );
+}
 
-  const [displayName, setDisplayName] =
-    useState("");
+/* ------------------------------------------------------------------ */
+/* Main                                                                */
+/* ------------------------------------------------------------------ */
 
-  const [householdName, setHouseholdName] =
-    useState("");
+const FILTER_LABELS: Record<GuestFilter, string> = {
+  all: "All",
+  attending: "Attending",
+  declined: "Declined",
+  waiting: "Awaiting reply",
+  inactive: "Link off",
+  "no-link": "No link",
+};
 
-  const [maxGuests, setMaxGuests] =
-    useState(1);
+export default function GuestAdmin({ guests: initialGuests, events, initialFilter = "all", openCreate = false }: GuestAdminProps) {
+  const notify = useToast();
+  const copy = useCopy();
+  const origin = useOrigin();
+  const absoluteUrl = useCallback((relative: string) => `${origin || window.location.origin}${relative}`, [origin]);
+  const searchRef = useRef<HTMLInputElement | null>(null);
 
-  const [
-    selectedEvents,
-    setSelectedEvents,
-  ] = useState<string[]>([]);
+  const [guests, setGuests] = useState(initialGuests);
+  const [filter, setFilter] = useState<GuestFilter>(initialFilter);
+  const [query, setQuery] = useState("");
+  const [eventFilter, setEventFilter] = useState("all");
+  const [sort, setSort] = useState<"recent" | "name">("recent");
 
-  const [loading, setLoading] =
-    useState(false);
+  const [drawer, setDrawer] = useState<DrawerState>(openCreate ? { mode: "create" } : null);
+  const [confirmGuest, setConfirmGuest] = useState<ManagedGuest | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
-  const [error, setError] =
-    useState<string | null>(null);
+  // Create form
+  const [displayName, setDisplayName] = useState("");
+  const [householdName, setHouseholdName] = useState("");
+  const [maxGuests, setMaxGuests] = useState(2);
+  const [selectedEvents, setSelectedEvents] = useState<string[]>([]);
+  const [formErrors, setFormErrors] = useState<{ name?: string; events?: string; form?: string }>({});
+  const [creating, setCreating] = useState(false);
 
-  const [copiedGuestId, setCopiedGuestId] =
-  useState<string | null>(null);
+  // Edit form
+  const [editEvents, setEditEvents] = useState<string[]>([]);
+  const [editError, setEditError] = useState<string | null>(null);
 
-  const [editingGuestId, setEditingGuestId] =
-    useState<string | null>(null);
+  const eventById = useMemo(() => new Map(events.map((e) => [e.id, e])), [events]);
 
-  const [
-    editingEventIds,
-    setEditingEventIds,
-  ] = useState<string[]>([]);
+  /* Keep ?status= in the address bar so a filtered view can be bookmarked or shared. */
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (filter === "all") url.searchParams.delete("status");
+    else url.searchParams.set("status", filter);
+    if (drawer?.mode !== "create") url.searchParams.delete("new");
+    window.history.replaceState(window.history.state, "", url);
+  }, [filter, drawer]);
 
-  const [savingGuestId, setSavingGuestId] =
-    useState<string | null>(null);
-
-  function toggleCreateEvent(
-    eventId: string,
-  ) {
-    setSelectedEvents((current) =>
-      current.includes(eventId)
-        ? current.filter(
-            (id) => id !== eventId,
-          )
-        : [...current, eventId],
-    );
-  }
-
-  function toggleEditEvent(
-    eventId: string,
-  ) {
-    setEditingEventIds((current) =>
-      current.includes(eventId)
-        ? current.filter(
-            (id) => id !== eventId,
-          )
-        : [...current, eventId],
-    );
-  }
-
-  async function createGuest() {
-    setError(null);
-
-    if (!displayName.trim()) {
-      setError("Guest name is required.");
-      return;
-    }
-
-    if (selectedEvents.length === 0) {
-      setError(
-        "Select at least one event.",
-      );
-      return;
-    }
-
-    setLoading(true);
-
-    try {
-      const response = await fetch(
-        "/api/admin/guests",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type":
-              "application/json",
-          },
-          body: JSON.stringify({
-            displayName:
-              displayName.trim(),
-
-            householdName:
-              householdName.trim() ||
-              null,
-
-            maxGuests,
-
-            eventIds:
-              selectedEvents,
-          }),
-        },
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          data.error ??
-            "Unable to create guest.",
-        );
+  /* "/" jumps to search. */
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(target.tagName) && !target.isContentEditable) {
+        e.preventDefault();
+        searchRef.current?.focus();
       }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
-      const newGuest: ManagedGuest = {
+  const counts = useMemo(() => {
+    const c: Record<GuestFilter, number> = { all: guests.length, attending: 0, declined: 0, waiting: 0, inactive: 0, "no-link": 0 };
+    for (const g of guests) c[guestState(g)] += 1;
+    return c;
+  }, [guests]);
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = guests.filter((g) => {
+      if (filter !== "all" && guestState(g) !== filter) return false;
+      if (eventFilter !== "all" && !g.invitation?.eventIds.includes(eventFilter)) return false;
+      if (q && !`${g.display_name} ${g.household_name ?? ""}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+    if (sort === "name") list.sort((a, b) => a.display_name.localeCompare(b.display_name));
+    return list;
+  }, [guests, filter, eventFilter, query, sort]);
+
+  const peopleInView = visible.reduce((sum, g) => sum + g.max_guests, 0);
+
+  /* ---------------- actions ---------------- */
+
+  function openCreateDrawer() {
+    setDisplayName("");
+    setHouseholdName("");
+    setMaxGuests(2);
+    setSelectedEvents([]);
+    setFormErrors({});
+    setDrawer({ mode: "create" });
+  }
+
+  async function createGuest(e?: React.FormEvent) {
+    e?.preventDefault();
+    const errors: typeof formErrors = {};
+    if (!displayName.trim()) errors.name = "Enter the name the invitation should greet.";
+    if (selectedEvents.length === 0) errors.events = "Choose at least one ceremony.";
+    setFormErrors(errors);
+    if (errors.name) document.getElementById("displayName")?.focus();
+    else if (errors.events) document.querySelector<HTMLInputElement>("#create-guest input[type=checkbox]")?.focus();
+    if (errors.name || errors.events) return;
+
+    setCreating(true);
+    try {
+      const response = await fetch("/api/admin/guests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          displayName: displayName.trim(),
+          householdName: householdName.trim() || null,
+          maxGuests,
+          eventIds: selectedEvents,
+        }),
+      });
+      const data = await readJson(response);
+      if (!response.ok) throw new Error(data.error ?? "Unable to create guest.");
+
+      const created: ManagedGuest = {
         ...data.guest,
-
         invitation: {
-          id:
-            data.invitation
-              .invitationId,
-
+          id: data.invitation.invitationId,
           status: "active",
-
-          url:
-            data.invitation.url,
-
-          eventIds:
-            selectedEvents,
-
+          url: data.invitation.url,
+          eventIds: selectedEvents,
           rsvpStatus: null,
         },
       };
-
-      setGuests((current) => [
-        newGuest,
-        ...current,
-      ]);
-
-      setDisplayName("");
-      setHouseholdName("");
-      setMaxGuests(1);
-      setSelectedEvents([]);
+      setGuests((current) => [created, ...current]);
+      setDrawer({ mode: "created", guestId: created.id });
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to create guest.",
-      );
+      setFormErrors({ form: err instanceof Error ? err.message : "Unable to create guest." });
     } finally {
-      setLoading(false);
+      setCreating(false);
     }
   }
 
-  function startEditing(
-    guest: ManagedGuest,
-  ) {
+  function openEditDrawer(guest: ManagedGuest) {
     if (!guest.invitation) return;
-
-    setEditingGuestId(guest.id);
-
-    setEditingEventIds(
-      guest.invitation.eventIds,
-    );
+    setEditEvents(guest.invitation.eventIds.filter((id) => eventById.has(id)));
+    setEditError(null);
+    setDrawer({ mode: "edit", guestId: guest.id });
   }
 
-  async function saveEvents(
-    guest: ManagedGuest,
-  ) {
+  async function saveEvents(guest: ManagedGuest) {
     if (!guest.invitation) return;
-
-    if (editingEventIds.length === 0) {
-      setError(
-        "Invitation must contain at least one event.",
-      );
+    if (editEvents.length === 0) {
+      setEditError("An invitation needs at least one ceremony.");
       return;
     }
-
-    setSavingGuestId(guest.id);
-    setError(null);
-
+    setBusyId(guest.id);
     try {
-      const response = await fetch(
-        `/api/admin/invitations/${guest.invitation.id}`,
-        {
-          method: "PATCH",
-
-          headers: {
-            "Content-Type":
-              "application/json",
-          },
-
-          body: JSON.stringify({
-            eventIds:
-              editingEventIds,
-          }),
-        },
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          data.error ??
-            "Unable to update events.",
-        );
-      }
-
+      const response = await fetch(`/api/admin/invitations/${guest.invitation.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ eventIds: editEvents }),
+      });
+      const data = await readJson(response);
+      if (!response.ok) throw new Error(data.error ?? "Unable to update events.");
       setGuests((current) =>
-        current.map((item) => {
-          if (
-            item.id !== guest.id ||
-            !item.invitation
-          ) {
-            return item;
-          }
-
-          return {
-            ...item,
-
-            invitation: {
-              ...item.invitation,
-
-              eventIds: [
-                ...editingEventIds,
-              ],
-            },
-          };
-        }),
-      );
-
-      setEditingGuestId(null);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to update events.",
-      );
-    } finally {
-      setSavingGuestId(null);
-    }
-  }
-
-  async function toggleStatus(
-    guest: ManagedGuest,
-  ) {
-    if (!guest.invitation) return;
-
-    const nextStatus =
-      guest.invitation.status ===
-      "active"
-        ? "inactive"
-        : "active";
-
-    setSavingGuestId(guest.id);
-    setError(null);
-
-    try {
-      const response = await fetch(
-        `/api/admin/invitations/${guest.invitation.id}`,
-        {
-          method: "PATCH",
-
-          headers: {
-            "Content-Type":
-              "application/json",
-          },
-
-          body: JSON.stringify({
-            status: nextStatus,
-          }),
-        },
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          data.error ??
-            "Unable to update invitation.",
-        );
-      }
-
-      setGuests((current) =>
-        current.map((item) => {
-          if (
-            item.id !== guest.id ||
-            !item.invitation
-          ) {
-            return item;
-          }
-
-          return {
-            ...item,
-
-            invitation: {
-              ...item.invitation,
-              status: nextStatus,
-            },
-          };
-        }),
-      );
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to update invitation.",
-      );
-    } finally {
-      setSavingGuestId(null);
-    }
-  }
-
-  function absoluteInvitationUrl(
-    relativeUrl: string,
-  ) {
-    return `${window.location.origin}${relativeUrl}`;
-  }
-
-  async function copyInvitation(
-    guestId: string,
-    relativeUrl: string,
-  ) {
-    try {
-      await navigator.clipboard.writeText(
-        absoluteInvitationUrl(
-          relativeUrl,
+        current.map((item) =>
+          item.id === guest.id && item.invitation ? { ...item, invitation: { ...item.invitation, eventIds: [...editEvents] } } : item,
         ),
       );
-
-      setCopiedGuestId(
-        guestId,
-      );
-
-      window.setTimeout(() => {
-        setCopiedGuestId(
-          (current) =>
-            current === guestId
-              ? null
-              : current,
-        );
-      }, 1800);
-    } catch {
-      setError(
-        "Unable to copy invitation link.",
-      );
+      setDrawer(null);
+      notify({ tone: "success", title: "Ceremonies updated", body: guest.display_name });
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : "Unable to update events.");
+    } finally {
+      setBusyId(null);
     }
   }
 
-  function openWhatsApp(
-    guest: ManagedGuest,
-  ) {
-    if (
-      !guest.invitation?.url ||
-      guest.invitation.status !==
-        "active"
-    ) {
-      return;
-    }
-
-    const invitationUrl =
-      absoluteInvitationUrl(
-        guest.invitation.url,
+  async function setStatus(guest: ManagedGuest, next: "active" | "inactive") {
+    if (!guest.invitation) return;
+    setBusyId(guest.id);
+    try {
+      const response = await fetch(`/api/admin/invitations/${guest.invitation.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: next }),
+      });
+      const data = await readJson(response);
+      if (!response.ok) throw new Error(data.error ?? "Unable to update invitation.");
+      setGuests((current) =>
+        current.map((item) => (item.id === guest.id && item.invitation ? { ...item, invitation: { ...item.invitation, status: next } } : item)),
       );
+      notify({
+        tone: "success",
+        title: next === "active" ? "Invitation link switched on" : "Invitation link switched off",
+        body: guest.display_name,
+      });
+    } catch (err) {
+      notify({ tone: "error", title: "Couldn't update the invitation", body: err instanceof Error ? err.message : undefined });
+    } finally {
+      setBusyId(null);
+      setConfirmGuest(null);
+    }
+  }
 
-    const message =
-      `Hi ${guest.display_name}! 💛\n\n` +
-      `We'd love for you to be a part of Nishita & Mayur's wedding celebrations.\n\n` +
-      `We've made a little invitation for you ✨\n` +
-      `${invitationUrl}\n\n` +
-      `15 February 2027\n` +
-      `#NishMayKiShaadi`;
+  const copyLink = useCallback(
+    async (guest: ManagedGuest) => {
+      if (!guest.invitation?.url) return;
+      const ok = await copy(absoluteUrl(guest.invitation.url));
+      notify(
+        ok
+          ? { tone: "success", title: "Invitation link copied", body: guest.display_name }
+          : { tone: "error", title: "Couldn't copy the link", body: "Use Preview and copy it from the address bar." },
+      );
+    },
+    [absoluteUrl, copy, notify],
+  );
 
-    window.open(
-      `https://wa.me/?text=${encodeURIComponent(
-        message,
-      )}`,
-      "_blank",
-      "noopener,noreferrer",
+  function exportCsv() {
+    const rows = [
+      ["Name", "Household", "Up to (people)", "Ceremonies", "Reply", "Invitation link"],
+      ...visible.map((g) => [
+        g.display_name,
+        g.household_name ?? "",
+        String(g.max_guests),
+        (g.invitation?.eventIds ?? []).map((id) => eventById.get(id)?.name).filter(Boolean).join("; "),
+        g.invitation ? rsvpMeta(g.invitation.rsvpStatus).label : "",
+        guestState(g) === "no-link" ? "None" : guestState(g) === "inactive" ? "Off" : "On",
+      ]),
+    ];
+    const csv = rows.map((r) => r.map((cell) => `"${cell.replaceAll('"', '""')}"`).join(",")).join("\r\n");
+    const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `nishmay-guests-${filter}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  /* ---------------- pieces ---------------- */
+
+  const ceremonyChips = (guest: ManagedGuest) => {
+    const ids = (guest.invitation?.eventIds ?? []).filter((id) => eventById.has(id));
+    if (ids.length === 0) return <span className="text-[13px] text-adm-faint">No invitation yet</span>;
+    if (events.length > 1 && ids.length === events.length) return <Badge tone="primary">All ceremonies</Badge>;
+    return (
+      <div className="flex flex-wrap gap-1.5">
+        {events
+          .filter((e) => ids.includes(e.id))
+          .map((e) => (
+            <span key={e.id} className="rounded-md bg-adm-canvas px-2 py-0.5 text-[12.5px] text-adm-ink-2">
+              {e.name}
+            </span>
+          ))}
+      </div>
     );
-  }
+  };
 
-  function rsvpLabel(
-    status: string | null,
-  ) {
-    if (status === "attending") {
-      return "Attending ❤️";
+  const statusBadge = (guest: ManagedGuest) => {
+    const state = guestState(guest);
+    if (state === "no-link") return <Badge tone="warn">No link</Badge>;
+    if (state === "inactive") return <Badge tone="neutral">Link off</Badge>;
+    const meta = rsvpMeta(guest.invitation!.rsvpStatus);
+    return (
+      <Badge tone={meta.tone} dot>
+        {meta.label}
+      </Badge>
+    );
+  };
+
+  const rowActions = (guest: ManagedGuest) => {
+    const inv = guest.invitation;
+    const shareable = !!inv?.url && inv.status === "active";
+    const items: MenuItem[] = [];
+    if (inv?.url) {
+      items.push({
+        label: "Preview invitation",
+        icon: <ExternalLink size={15} aria-hidden />,
+        onSelect: () => window.open(inv.url!, "_blank", "noopener,noreferrer"),
+      });
     }
-
-    if (
-      status === "not_attending"
-    ) {
-      return "Not attending";
+    if (inv) {
+      items.push({ label: "Edit ceremonies", icon: <Pencil size={15} aria-hidden />, onSelect: () => openEditDrawer(guest) });
+      items.push(
+        inv.status === "active"
+          ? { label: "Switch link off", icon: <Power size={15} aria-hidden />, tone: "danger", onSelect: () => setConfirmGuest(guest) }
+          : { label: "Switch link on", icon: <Power size={15} aria-hidden />, onSelect: () => setStatus(guest, "active") },
+      );
     }
+    return (
+      <div className="flex items-center justify-end gap-1.5">
+        {shareable ? (
+          <>
+            <a
+              href={whatsappHref(guest, origin)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#0f7d42] px-3 lg:min-h-9 text-[13px] font-medium text-white transition hover:bg-[#0b6535]"
+              aria-label={`Send ${guest.display_name}'s invitation on WhatsApp`}
+            >
+              <Send size={14} aria-hidden />
+              <span>WhatsApp</span>
+            </a>
+            <button
+              type="button"
+              onClick={() => copyLink(guest)}
+              aria-label={`Copy ${guest.display_name}'s invitation link`}
+              title="Copy link"
+              className="grid h-11 w-11 place-items-center rounded-lg border border-adm-line bg-white text-adm-ink-2 transition hover:border-adm-primary hover:text-adm-primary lg:h-9 lg:w-9"
+            >
+              <Copy size={15} aria-hidden />
+            </button>
+          </>
+        ) : inv && inv.url ? (
+          <Button size="sm" variant="success" loading={busyId === guest.id} onClick={() => setStatus(guest, "active")} icon={<Power size={14} aria-hidden />}>
+            Switch on
+          </Button>
+        ) : null}
+        {items.length > 0 && <RowMenu label={`More actions for ${guest.display_name}`} items={items} />}
+      </div>
+    );
+  };
 
-    return "Pending";
-  }
+  const drawerGuest = drawer && drawer.mode !== "create" ? guests.find((g) => g.id === drawer.guestId) ?? null : null;
+
+  /* ---------------- render ---------------- */
 
   return (
     <>
-      {error && (
-        <div className="mb-6 rounded-2xl bg-red-50 p-4 text-sm text-red-700">
-          {error}
+      <PageHeader
+        title="Guests"
+        description="Create invitations, share each household's private link and keep track of replies."
+        actions={
+          <>
+            <Button onClick={exportCsv} icon={<Download size={16} aria-hidden />} disabled={visible.length === 0}>
+              Export
+            </Button>
+            <Button variant="primary" onClick={openCreateDrawer} icon={<UserPlus size={16} aria-hidden />}>
+              Add guest
+            </Button>
+          </>
+        }
+      />
+
+      <Panel>
+        {/* Toolbar */}
+        <div className="space-y-4 border-b border-adm-line-soft px-4 py-4 sm:px-6">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center">
+            <div className="relative min-w-0 flex-1">
+              <Search size={17} aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-adm-faint" />
+              <label htmlFor="guest-search" className="sr-only">
+                Search guests
+              </label>
+              <input
+                ref={searchRef}
+                id="guest-search"
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search by name or household"
+                className="block min-h-11 w-full rounded-xl py-2.5 pl-10 pr-12"
+              />
+              <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-adm-line px-1.5 text-xs text-adm-faint md:block">
+                /
+              </kbd>
+            </div>
+            <div className="flex gap-2">
+              <label htmlFor="guest-event" className="sr-only">
+                Filter by ceremony
+              </label>
+              <select
+                id="guest-event"
+                value={eventFilter}
+                onChange={(e) => setEventFilter(e.target.value)}
+                className="min-h-11 min-w-0 flex-1 rounded-xl px-3 md:w-52 md:flex-none"
+              >
+                <option value="all">All ceremonies</option>
+                {events.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.name}
+                  </option>
+                ))}
+              </select>
+              <label htmlFor="guest-sort" className="sr-only">
+                Sort guests
+              </label>
+              <select
+                id="guest-sort"
+                value={sort}
+                onChange={(e) => setSort(e.target.value as "recent" | "name")}
+                className="min-h-11 rounded-xl px-3"
+              >
+                <option value="recent">Newest first</option>
+                <option value="name">Name A–Z</option>
+              </select>
+            </div>
+          </div>
+          <div className="-mx-1 overflow-x-auto px-1 pb-0.5">
+            <FilterChips
+              label="Filter by reply"
+              value={filter}
+              onChange={setFilter}
+              options={(Object.keys(FILTER_LABELS) as GuestFilter[])
+                .filter((f) => f === "all" || counts[f] > 0 || f === filter)
+                .map((f) => ({ value: f, label: FILTER_LABELS[f], count: counts[f] }))}
+            />
+          </div>
         </div>
-      )}
 
-      <div className="grid gap-8 xl:grid-cols-[400px_1fr]">
-        {/* ===================================================
-            CREATE GUEST
-        =================================================== */}
+        <p aria-live="polite" className="px-4 pt-3 text-[13px] text-adm-muted sm:px-6">
+          Showing <span data-num className="font-semibold text-adm-ink">{visible.length}</span> of{" "}
+          <span data-num>{guests.length}</span> households · up to <span data-num>{peopleInView}</span> people
+        </p>
 
-        <section className="h-fit rounded-3xl border border-[#ddd1c8] bg-white p-6 shadow-sm">
-          <h2 className="text-2xl font-semibold">
-            Add Guest
-          </h2>
-
-          <p className="mt-2 text-sm text-[#76696b]">
-            Create a guest and generate
-            their private invitation.
-          </p>
-
-          <div className="mt-6 space-y-5">
-            <div>
-              <label
-                htmlFor="displayName"
-                className="text-sm font-medium"
-              >
-                Display name
-              </label>
-
-              <input
-                id="displayName"
-                value={displayName}
-                onChange={(event) =>
-                  setDisplayName(
-                    event.target.value,
-                  )
-                }
-                placeholder="Shah Family"
-                className="mt-2 w-full rounded-xl border border-[#d8cbc5] px-4 py-3 outline-none focus:border-[#321f24]"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="householdName"
-                className="text-sm font-medium"
-              >
-                Household
-              </label>
-
-              <input
-                id="householdName"
-                value={householdName}
-                onChange={(event) =>
-                  setHouseholdName(
-                    event.target.value,
-                  )
-                }
-                placeholder="Shah Family"
-                className="mt-2 w-full rounded-xl border border-[#d8cbc5] px-4 py-3 outline-none focus:border-[#321f24]"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="maxGuests"
-                className="text-sm font-medium"
-              >
-                Maximum guests
-              </label>
-
-              <input
-                id="maxGuests"
-                type="number"
-                min={1}
-                value={maxGuests}
-                onChange={(event) =>
-                  setMaxGuests(
-                    Math.max(
-                      1,
-                      Number(
-                        event.target.value,
-                      ) || 1,
-                    ),
-                  )
-                }
-                className="mt-2 w-full rounded-xl border border-[#d8cbc5] px-4 py-3"
-              />
-            </div>
-
-            <div>
-              <p className="text-sm font-medium">
-                Invited celebrations
-              </p>
-
-              <div className="mt-3 space-y-2">
-                {events.map(
-                  (event) => (
-                    <label
-                      key={event.id}
-                      className="flex cursor-pointer gap-3 rounded-xl border border-[#e3d8d0] p-3"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selectedEvents.includes(
-                          event.id,
-                        )}
-                        onChange={() =>
-                          toggleCreateEvent(
-                            event.id,
-                          )
-                        }
-                      />
-
-                      <div>
-                        <p className="text-sm font-medium">
-                          {event.name}
-                        </p>
-
-                        <p className="mt-1 text-xs text-[#786a6d]">
-                          {event.location_name ??
-                            "Venue TBD"}
-                        </p>
-                      </div>
-                    </label>
-                  ),
-                )}
-              </div>
-            </div>
-
-            <button
-              type="button"
-              disabled={loading}
-              onClick={createGuest}
-              className="w-full rounded-xl bg-[#321f24] px-5 py-3 font-medium text-white disabled:opacity-60"
-            >
-              {loading
-                ? "Creating..."
-                : "Create Invitation"}
-            </button>
-          </div>
-        </section>
-
-        {/* ===================================================
-            EXISTING GUESTS
-        =================================================== */}
-
-        <section>
-          <div className="mb-5 flex items-end justify-between">
-            <div>
-              <p className="text-xs uppercase tracking-[0.25em] text-[#8b646d]">
-                Directory
-              </p>
-
-              <h2 className="mt-2 text-2xl font-semibold">
-                Guests
-              </h2>
-            </div>
-
-            <p className="text-sm text-[#786a6d]">
-              {guests.length} total
-            </p>
-          </div>
-
-          <div className="space-y-4">
-            {guests.map((guest) => {
-              const invitation =
-                guest.invitation;
-
-              const editing =
-                editingGuestId ===
-                guest.id;
-
-              return (
-                <article
-                  key={guest.id}
-                  className="rounded-3xl border border-[#ddd1c8] bg-white p-6 shadow-sm"
+        {visible.length === 0 ? (
+          guests.length === 0 ? (
+            <EmptyState
+              icon={<Users size={20} aria-hidden />}
+              title="No guests yet"
+              body="Add the first household to create their private invitation link."
+              action={
+                <Button variant="primary" onClick={openCreateDrawer} icon={<UserPlus size={16} aria-hidden />}>
+                  Add guest
+                </Button>
+              }
+            />
+          ) : (
+            <EmptyState
+              icon={<Search size={20} aria-hidden />}
+              title="No guests match"
+              body="Try another name, or clear the filters."
+              action={
+                <Button
+                  onClick={() => {
+                    setQuery("");
+                    setFilter("all");
+                    setEventFilter("all");
+                  }}
                 >
-                  <div className="flex flex-col justify-between gap-5 sm:flex-row">
-                    <div>
-                      <h3 className="text-xl font-semibold">
-                        {
-                          guest.display_name
-                        }
-                      </h3>
-
-                      {guest.household_name && (
-                        <p className="mt-1 text-sm text-[#786a6d]">
-                          {
-                            guest.household_name
-                          }
-                        </p>
+                  Clear filters
+                </Button>
+              }
+            />
+          )
+        ) : (
+          <>
+            {/* Column headings (wide screens) */}
+            <div
+              aria-hidden
+              className="mt-3 hidden grid-cols-[minmax(0,1.6fr)_72px_minmax(0,2fr)_140px_196px] gap-4 border-y border-adm-line-soft bg-adm-subtle px-6 py-2.5 text-[13px] font-medium text-adm-muted lg:grid"
+            >
+              <span>Guest</span>
+              <span className="text-right">Up to</span>
+              <span>Ceremonies</span>
+              <span>Status</span>
+              <span className="text-right">Share</span>
+            </div>
+            <ul className="mt-3 divide-y divide-adm-line-soft border-t border-adm-line-soft lg:mt-0 lg:border-t-0">
+              {visible.map((guest) => (
+                <li
+                  key={guest.id}
+                  className={`grid gap-x-4 gap-y-3 px-4 py-4 sm:px-6 lg:grid-cols-[minmax(0,1.6fr)_72px_minmax(0,2fr)_140px_196px] lg:items-center ${
+                    busyId === guest.id ? "opacity-60" : ""
+                  }`}
+                >
+                  <div className="flex min-w-0 items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-adm-ink">{guest.display_name}</p>
+                      {guest.household_name && guest.household_name !== guest.display_name && (
+                        <p className="truncate text-[13px] text-adm-muted">{guest.household_name}</p>
                       )}
-
-                      <p className="mt-2 text-xs text-[#8b7b7e]">
-                        Up to{" "}
-                        {guest.max_guests}{" "}
-                        guest
-                        {guest.max_guests !==
-                        1
-                          ? "s"
-                          : ""}
-                      </p>
                     </div>
-
-                    {invitation && (
-                      <div className="flex flex-wrap gap-2">
-                        <span
-                          className={`rounded-full px-3 py-1 text-xs ${
-                            invitation.status ===
-                            "active"
-                              ? "bg-green-50 text-green-700"
-                              : "bg-gray-100 text-gray-600"
-                          }`}
-                        >
-                          {
-                            invitation.status
-                          }
-                        </span>
-
-                        <span className="rounded-full bg-[#f4ede5] px-3 py-1 text-xs">
-                          {rsvpLabel(
-                            invitation.rsvpStatus,
-                          )}
-                        </span>
-                      </div>
-                    )}
+                    <div className="lg:hidden">{statusBadge(guest)}</div>
                   </div>
+                  <p className="text-sm text-adm-ink-2 lg:text-right" data-num>
+                    <span className="text-adm-muted lg:sr-only">Up to </span>
+                    {guest.max_guests}
+                    <span className="text-adm-muted lg:sr-only"> {guest.max_guests === 1 ? "person" : "people"}</span>
+                  </p>
+                  <div className="min-w-0">{ceremonyChips(guest)}</div>
+                  <div className="hidden lg:block">{statusBadge(guest)}</div>
+                  <div className="lg:justify-self-end">{rowActions(guest)}</div>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </Panel>
 
-                  {!invitation && (
-                    <p className="mt-5 rounded-xl bg-yellow-50 p-3 text-sm text-yellow-800">
-                      No invitation found for
-                      this guest.
-                    </p>
-                  )}
+      {/* ---------- Add guest ---------- */}
+      <Drawer
+        open={drawer?.mode === "create"}
+        onClose={() => setDrawer(null)}
+        title="Add guest"
+        description="Creates the household and their private invitation link."
+        footer={
+          <>
+            <Button onClick={() => setDrawer(null)}>Cancel</Button>
+            <Button type="submit" form="create-guest" variant="primary" loading={creating} icon={<Plus size={16} aria-hidden />}>
+              {creating ? "Creating…" : "Create invitation"}
+            </Button>
+          </>
+        }
+      >
+        <form id="create-guest" onSubmit={createGuest} noValidate className="space-y-6">
+          {formErrors.form && <InlineAlert>{formErrors.form}</InlineAlert>}
+          <Field label="Name on the invitation" htmlFor="displayName" error={formErrors.name} hint="This is how the gate greets them, e.g. “Shah Family” or “Riya & Karan”.">
+            <input
+              id="displayName"
+              data-autofocus
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              aria-invalid={!!formErrors.name}
+              aria-describedby={formErrors.name ? "displayName-error" : "displayName-hint"}
+              autoComplete="off"
+              className={inputClass}
+            />
+          </Field>
+          <Field label="Household" htmlFor="householdName" optional hint="For your own reference; guests don't see it.">
+            <input
+              id="householdName"
+              value={householdName}
+              onChange={(e) => setHouseholdName(e.target.value)}
+              aria-describedby="householdName-hint"
+              autoComplete="off"
+              className={inputClass}
+            />
+          </Field>
+          <Field label="Up to how many people" htmlFor="maxGuests" hint="The most people this invitation covers.">
+            <div>
+              <Stepper id="maxGuests" value={maxGuests} onChange={setMaxGuests} label="people" />
+            </div>
+          </Field>
+          <CeremonyPicker events={events} value={selectedEvents} onChange={setSelectedEvents} error={formErrors.events} />
+        </form>
+      </Drawer>
 
-                  {invitation && (
-                    <>
-                      <div className="mt-6">
-                        <p className="text-xs font-medium uppercase tracking-[0.2em] text-[#8b7b7e]">
-                          Events
-                        </p>
-
-                        {!editing && (
-                          <div className="mt-3 flex flex-wrap gap-2">
-                            {events
-                              .filter(
-                                (event) =>
-                                  invitation.eventIds.includes(
-                                    event.id,
-                                  ),
-                              )
-                              .map(
-                                (event) => (
-                                  <span
-                                    key={
-                                      event.id
-                                    }
-                                    className="rounded-full bg-[#f4ede5] px-3 py-1.5 text-xs"
-                                  >
-                                    {
-                                      event.name
-                                    }
-                                  </span>
-                                ),
-                              )}
-                          </div>
-                        )}
-
-                        {editing && (
-                          <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                            {events.map(
-                              (event) => (
-                                <label
-                                  key={
-                                    event.id
-                                  }
-                                  className="flex cursor-pointer gap-2 rounded-xl border border-[#e4dad3] p-3 text-sm"
-                                >
-                                  <input
-                                    type="checkbox"
-                                    checked={editingEventIds.includes(
-                                      event.id,
-                                    )}
-                                    onChange={() =>
-                                      toggleEditEvent(
-                                        event.id,
-                                      )
-                                    }
-                                  />
-
-                                  {
-                                    event.name
-                                  }
-                                </label>
-                              ),
-                            )}
-                          </div>
-                        )}
-                      </div>
-
-                        <div className="mt-6 border-t border-[#eee5df] pt-5">
-                          {/* Invitation sharing */}
-                          {invitation.url &&
-                            invitation.status ===
-                              "active" && (
-                              <div>
-                                <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-[#8b7b7e]">
-                                  Send invitation
-                                </p>
-
-                                <p className="mt-1 text-xs text-[#9b8c8f]">
-                                  Private invitation for{" "}
-                                  {guest.display_name}
-                                </p>
-
-                                <div className="mt-3 flex flex-wrap gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      openWhatsApp(
-                                        guest,
-                                      )
-                                    }
-                                    className="
-                                      rounded-xl
-                                      bg-[#321f24]
-                                      px-4
-                                      py-2.5
-                                      text-sm
-                                      font-medium
-                                      text-white
-                                      transition
-                                      hover:bg-[#4a2d35]
-                                      active:scale-[0.98]
-                                    "
-                                  >
-                                    Send on WhatsApp
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      copyInvitation(
-                                        guest.id,
-                                        invitation.url!,
-                                      )
-                                    }
-                                    className="
-                                      rounded-xl
-                                      border
-                                      border-[#d8cbc5]
-                                      px-4
-                                      py-2.5
-                                      text-sm
-                                      transition
-                                      hover:bg-[#f8f3ee]
-                                    "
-                                  >
-                                    {copiedGuestId ===
-                                    guest.id
-                                      ? "Copied ✓"
-                                      : "Copy Link"}
-                                  </button>
-
-                                  <a
-                                    href={
-                                      invitation.url
-                                    }
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="
-                                      rounded-xl
-                                      border
-                                      border-[#d8cbc5]
-                                      px-4
-                                      py-2.5
-                                      text-sm
-                                      transition
-                                      hover:bg-[#f8f3ee]
-                                    "
-                                  >
-                                    Preview
-                                  </a>
-                                </div>
-                              </div>
-                            )}
-
-                          {/* Inactive invitation warning */}
-                          {invitation.url &&
-                            invitation.status !==
-                              "active" && (
-                              <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-                                <p className="text-sm font-medium text-amber-900">
-                                  Invitation inactive
-                                </p>
-
-                                <p className="mt-1 text-xs leading-5 text-amber-700">
-                                  Reactivate this
-                                  invitation before
-                                  sharing it with the
-                                  guest.
-                                </p>
-                              </div>
-                            )}
-
-                          {/* Legacy invitation */}
-                          {!invitation.url && (
-                            <div className="rounded-xl bg-yellow-50 px-4 py-3">
-                              <p className="text-xs text-yellow-800">
-                                Legacy invitation:
-                                secure link unavailable
-                              </p>
-                            </div>
-                          )}
-
-                          {/* Administration */}
-                          <div className="mt-5 flex flex-wrap gap-2 border-t border-[#eee5df] pt-4">
-                            {!editing ? (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  startEditing(
-                                    guest,
-                                  )
-                                }
-                                className="rounded-xl border border-[#d8cbc5] px-4 py-2 text-sm transition hover:bg-[#f8f3ee]"
-                              >
-                                Edit Events
-                              </button>
-                            ) : (
-                              <>
-                                <button
-                                  type="button"
-                                  disabled={
-                                    savingGuestId ===
-                                    guest.id
-                                  }
-                                  onClick={() =>
-                                    saveEvents(
-                                      guest,
-                                    )
-                                  }
-                                  className="rounded-xl bg-[#321f24] px-4 py-2 text-sm text-white disabled:opacity-60"
-                                >
-                                  {savingGuestId ===
-                                  guest.id
-                                    ? "Saving..."
-                                    : "Save Events"}
-                                </button>
-
-                                <button
-                                  type="button"
-                                  disabled={
-                                    savingGuestId ===
-                                    guest.id
-                                  }
-                                  onClick={() =>
-                                    setEditingGuestId(
-                                      null,
-                                    )
-                                  }
-                                  className="rounded-xl border border-[#d8cbc5] px-4 py-2 text-sm"
-                                >
-                                  Cancel
-                                </button>
-                              </>
-                            )}
-
-                            <button
-                              type="button"
-                              disabled={
-                                savingGuestId ===
-                                guest.id
-                              }
-                              onClick={() =>
-                                toggleStatus(
-                                  guest,
-                                )
-                              }
-                              className={
-                                invitation.status ===
-                                "active"
-                                  ? "rounded-xl border border-red-200 px-4 py-2 text-sm text-red-700 transition hover:bg-red-50 disabled:opacity-60"
-                                  : "rounded-xl border border-green-200 px-4 py-2 text-sm text-green-700 transition hover:bg-green-50 disabled:opacity-60"
-                              }
-                            >
-                              {savingGuestId ===
-                              guest.id
-                                ? "Updating..."
-                                : invitation.status ===
-                                    "active"
-                                  ? "Deactivate"
-                                  : "Reactivate"}
-                            </button>
-                          </div>
-                        </div>
-                    </>
-                  )}
-                </article>
-              );
-            })}
+      {/* ---------- Created: share straight away ---------- */}
+      <Drawer
+        open={drawer?.mode === "created" && !!drawerGuest}
+        onClose={() => setDrawer(null)}
+        title="Invitation ready"
+        description={drawerGuest ? `${drawerGuest.display_name}'s private link is live.` : undefined}
+        footer={
+          <>
+            <Button onClick={openCreateDrawer} icon={<UserPlus size={16} aria-hidden />}>
+              Add another
+            </Button>
+            <Button variant="primary" onClick={() => setDrawer(null)} data-autofocus>
+              Done
+            </Button>
+          </>
+        }
+      >
+        {drawerGuest?.invitation?.url && (
+          <div className="space-y-6">
+            <div className="flex items-start gap-3 rounded-xl bg-adm-ok-soft px-4 py-3.5 text-adm-ok">
+              <CheckCircle2 size={20} aria-hidden className="mt-0.5 shrink-0" />
+              <p className="text-sm">
+                Up to {drawerGuest.max_guests} {drawerGuest.max_guests === 1 ? "person" : "people"}, invited to{" "}
+                {drawerGuest.invitation.eventIds.map((id) => eventById.get(id)?.name).filter(Boolean).join(", ")}.
+              </p>
+            </div>
+            <Field label="Private link" htmlFor="created-link" hint="Anyone with this link can open the invitation and reply, so share it only with this household.">
+              <div className="mt-1.5 flex gap-2">
+                <input id="created-link" readOnly value={`${origin}${drawerGuest.invitation.url}`} onFocus={(e) => e.currentTarget.select()} className="block min-h-11 min-w-0 flex-1 rounded-xl px-3.5 text-[15px]" />
+                <Button onClick={() => copyLink(drawerGuest)} icon={<Copy size={16} aria-hidden />}>
+                  Copy
+                </Button>
+              </div>
+            </Field>
+            <div className="flex flex-wrap gap-2">
+              <a
+                href={whatsappHref(drawerGuest, origin)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#0f7d42] px-4 text-sm font-medium text-white transition hover:bg-[#0b6535]"
+              >
+                <Send size={16} aria-hidden />
+                Send on WhatsApp
+              </a>
+              <ButtonLink href={drawerGuest.invitation.url} external icon={<ExternalLink size={16} aria-hidden />}>
+                Preview
+              </ButtonLink>
+            </div>
           </div>
-        </section>
-      </div>
+        )}
+      </Drawer>
+
+      {/* ---------- Edit ceremonies ---------- */}
+      <Drawer
+        open={drawer?.mode === "edit" && !!drawerGuest}
+        onClose={() => setDrawer(null)}
+        title="Edit ceremonies"
+        description={drawerGuest?.display_name}
+        footer={
+          drawerGuest && (
+            <>
+              <Button onClick={() => setDrawer(null)}>Cancel</Button>
+              <Button variant="primary" loading={busyId === drawerGuest.id} onClick={() => saveEvents(drawerGuest)} icon={<Check size={16} aria-hidden />}>
+                Save ceremonies
+              </Button>
+            </>
+          )
+        }
+      >
+        {drawerGuest?.invitation && (
+          <div className="space-y-6">
+            <p className="text-sm leading-relaxed text-adm-muted">
+              Their invitation shows only these ceremonies, with their dates, countdown and printed card pages. The link itself stays the same.
+            </p>
+            <CeremonyPicker events={events} value={editEvents} onChange={setEditEvents} error={editError} />
+            {drawerGuest.invitation.status === "active" && (
+              <div className="rounded-xl border border-adm-line p-4">
+                <p className="text-sm font-medium text-adm-ink">Switch the link off</p>
+                <p className="mt-1 text-[13px] text-adm-muted">The guest will see “not found” until you switch it back on. Their reply is kept.</p>
+                <Button size="sm" variant="danger" className="mt-3" icon={<Link2Off size={14} aria-hidden />} onClick={() => setConfirmGuest(drawerGuest)}>
+                  Switch link off
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+      </Drawer>
+
+      <ConfirmDialog
+        open={!!confirmGuest}
+        title={`Switch off ${confirmGuest?.display_name ?? "this"}'s invitation?`}
+        body="Their link will show “not found” until you switch it back on. Their reply and ceremonies are kept."
+        confirmLabel="Switch link off"
+        busy={!!confirmGuest && busyId === confirmGuest.id}
+        onCancel={() => setConfirmGuest(null)}
+        onConfirm={() => {
+          if (!confirmGuest) return;
+          setDrawer(null);
+          void setStatus(confirmGuest, "inactive");
+        }}
+      />
     </>
   );
 }

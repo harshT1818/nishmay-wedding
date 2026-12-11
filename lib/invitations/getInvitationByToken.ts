@@ -175,6 +175,7 @@ export async function getInvitationByToken(
     .select(`
       id,
       name,
+      slug,
       date,
       start_time,
       location_name,
@@ -211,6 +212,14 @@ export async function getInvitationByToken(
       id: event.id,
 
       name: event.name,
+
+      slug: event.slug ?? undefined,
+
+      isoDate: event.date ?? undefined,
+
+      startTime: event.start_time
+        ? String(event.start_time).slice(0, 5)
+        : undefined,
 
       date: formatDate(event.date),
 

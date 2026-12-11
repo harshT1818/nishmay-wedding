@@ -1,9 +1,12 @@
 import "server-only";
 
+import { cache } from "react";
+
 import { createAuthServerClient } from "@/lib/supabase/auth-server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
-export async function getAdminUser() {
+/** Memoised per request, so the admin layout and page share one check. */
+export const getAdminUser = cache(async function getAdminUser() {
   const authSupabase =
     await createAuthServerClient();
 
@@ -41,4 +44,4 @@ export async function getAdminUser() {
         ? data.claims.email
         : null,
   };
-}
+});

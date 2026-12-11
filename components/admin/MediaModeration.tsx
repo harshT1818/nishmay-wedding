@@ -1,444 +1,216 @@
 "use client";
 
-import {
-  useMemo,
-  useState,
-} from "react";
+import { Check, EyeOff, ImageIcon, Loader2, RotateCcw, Star, StarOff, X } from "lucide-react";
+import { useMemo, useState } from "react";
 
-import {
-  Check,
-  EyeOff,
-  Loader2,
-  Star,
-  X,
-} from "lucide-react";
+import { useToast } from "@/components/admin/toast";
+import { Badge, EmptyState, FilterChips, Panel } from "@/components/admin/ui";
+import { relativeTime } from "@/lib/admin/format";
 
-type ModerationStatus =
-  | "pending"
-  | "approved"
-  | "hidden"
-  | "rejected";
+type ModerationStatus = "pending" | "approved" | "hidden" | "rejected";
+type Action = "approve" | "feature" | "reject" | "hide";
 
 type ModerationMedia = {
   id: string;
-
-  mediaType:
-    | "photo"
-    | "video"
-    | "reel";
-
+  mediaType: "photo" | "video" | "reel";
   mediaUrl: string;
-
-  guestName:
-    | string
-    | null;
-
-  caption:
-    | string
-    | null;
-
-  status:
-    ModerationStatus;
-
+  guestName: string | null;
+  caption: string | null;
+  status: ModerationStatus;
   isFeatured: boolean;
-
   createdAt: string;
 };
 
-type Props = {
-  initialMedia:
-    ModerationMedia[];
+const FILTERS: { value: ModerationStatus; label: string }[] = [
+  { value: "pending", label: "To review" },
+  { value: "approved", label: "On the wall" },
+  { value: "hidden", label: "Hidden" },
+  { value: "rejected", label: "Rejected" },
+];
+
+const DONE: Record<Action, string> = {
+  approve: "Approved for the wall",
+  feature: "Featured on the wall",
+  hide: "Hidden from the wall",
+  reject: "Rejected",
 };
 
-const FILTERS:
-  ModerationStatus[] = [
-    "pending",
-    "approved",
-    "hidden",
-    "rejected",
-  ];
+function ActionButton({
+  onClick,
+  icon,
+  children,
+  tone = "neutral",
+  wide = false,
+}: {
+  onClick: () => void;
+  wide?: boolean;
+  icon: React.ReactNode;
+  children: React.ReactNode;
+  tone?: "primary" | "neutral" | "danger" | "gold";
+}) {
+  const styles = {
+    primary: "bg-adm-primary text-white hover:bg-adm-primary-deep border-transparent",
+    neutral: "bg-white text-adm-ink-2 border-adm-line hover:border-adm-primary hover:text-adm-primary",
+    danger: "bg-white text-adm-danger border-[#f1c4c0] hover:bg-adm-danger-soft",
+    gold: "bg-white text-adm-gold-ink border-adm-gold hover:bg-[#fbf4e4]",
+  }[tone];
+  return (
+    <button type="button" onClick={onClick} className={`inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-[13px] font-medium transition ${wide ? "basis-full" : ""} ${styles}`}>
+      {icon}
+      {children}
+    </button>
+  );
+}
 
-export default function MediaModeration({
-  initialMedia,
-}: Props) {
-  const [media, setMedia] =
-    useState(initialMedia);
+export default function MediaModeration({ initialMedia }: { initialMedia: ModerationMedia[] }) {
+  const notify = useToast();
+  const [media, setMedia] = useState(initialMedia);
+  const [filter, setFilter] = useState<ModerationStatus>(initialMedia.some((m) => m.status === "pending") ? "pending" : "approved");
+  const [savingId, setSavingId] = useState<string | null>(null);
 
-  const [filter, setFilter] =
-    useState<ModerationStatus>(
-      "pending",
-    );
+  const counts = useMemo(() => {
+    const c: Record<ModerationStatus, number> = { pending: 0, approved: 0, hidden: 0, rejected: 0 };
+    for (const m of media) c[m.status] += 1;
+    return c;
+  }, [media]);
 
-  const [savingId, setSavingId] =
-    useState<string | null>(
-      null,
-    );
+  const visible = useMemo(() => media.filter((m) => m.status === filter), [media, filter]);
 
-  const [error, setError] =
-    useState<string | null>(
-      null,
-    );
-
-  const visibleMedia =
-    useMemo(
-      () =>
-        media.filter(
-          (item) =>
-            item.status ===
-            filter,
-        ),
-      [media, filter],
-    );
-
-  const pendingCount =
-    media.filter(
-      (item) =>
-        item.status ===
-        "pending",
-    ).length;
-
-  async function moderate(
-    mediaId: string,
-    action:
-      | "approve"
-      | "feature"
-      | "reject"
-      | "hide",
-  ) {
-    setSavingId(
-      mediaId,
-    );
-
-    setError(null);
-
+  async function moderate(item: ModerationMedia, action: Action) {
+    setSavingId(item.id);
     try {
-      const response =
-        await fetch(
-          `/api/admin/live/media/${mediaId}`,
-          {
-            method:
-              "PATCH",
-
-            headers: {
-              "Content-Type":
-                "application/json",
-            },
-
-            body:
-              JSON.stringify({
-                action,
-              }),
-          },
-        );
-
-      const contentType =
-  response.headers.get(
-    "content-type",
-  );
-
-if (
-  !contentType?.includes(
-    "application/json",
-  )
-) {
-  const text =
-    await response.text();
-
-  console.error(
-    "Moderation API returned non-JSON:",
-    response.status,
-    text.slice(
-      0,
-      500,
-    ),
-  );
-
-  throw new Error(
-    `Moderation API failed (${response.status}). Check the terminal for the actual server error.`,
-  );
-}
-
-const data =
-  await response.json();
-
-if (!response.ok) {
-  throw new Error(
-    data.error ??
-      "Unable to moderate media.",
-  );
-}
-
-      setMedia(
-        (current) =>
-          current.map(
-            (item) =>
-              item.id ===
-              mediaId
-                ? {
-                    ...item,
-
-                    status:
-                      data
-                        .media
-                        .status,
-
-                    isFeatured:
-                      data
-                        .media
-                        .is_featured,
-                  }
-                : item,
-          ),
+      const response = await fetch(`/api/admin/live/media/${item.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      const isJson = response.headers.get("content-type")?.includes("application/json");
+      if (!isJson) {
+        console.error("Moderation API returned non-JSON:", response.status, (await response.text()).slice(0, 500));
+        throw new Error(`The server couldn't save this (${response.status}).`);
+      }
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Unable to moderate media.");
+      setMedia((current) =>
+        current.map((m) => (m.id === item.id ? { ...m, status: data.media.status, isFeatured: data.media.is_featured } : m)),
       );
-    } catch (error) {
-      setError(
-        error instanceof
-          Error
-          ? error.message
-          : "Unable to moderate media.",
-      );
+      notify({
+        tone: "success",
+        title: action === "approve" && item.isFeatured ? "Removed from featured" : DONE[action],
+        body: item.guestName ? `From ${item.guestName}` : undefined,
+      });
+    } catch (err) {
+      notify({ tone: "error", title: "Couldn't update this item", body: err instanceof Error ? err.message : undefined });
     } finally {
-      setSavingId(
-        null,
-      );
+      setSavingId(null);
     }
   }
 
   return (
-    <section className="mt-10">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-[10px] uppercase tracking-[0.22em] text-[#8b646d]">
-            Guest content
-          </p>
-
-          <h2 className="mt-2 text-2xl font-semibold">
-            Media moderation
-          </h2>
-
-          <p className="mt-2 text-sm text-[#786a6d]">
-            {pendingCount}{" "}
-            awaiting review
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          {FILTERS.map(
-            (status) => (
-              <button
-                key={
-                  status
-                }
-                type="button"
-                onClick={() =>
-                  setFilter(
-                    status,
-                  )
-                }
-                className={`min-h-10 rounded-full border px-4 text-xs capitalize ${
-                  filter ===
-                  status
-                    ? "border-[#35151c] bg-[#35151c] text-white"
-                    : "border-[#35151c]/15 bg-white text-[#35151c]"
-                }`}
-              >
-                {status}
-
-                {status ===
-                  "pending" &&
-                  ` (${pendingCount})`}
-              </button>
-            ),
-          )}
-        </div>
+    <Panel
+      className="mt-5"
+      title="Guest photos and videos"
+      description={counts.pending > 0 ? `${counts.pending} waiting for review before they reach the live wall.` : "Nothing waiting for review."}
+    >
+      <div className="border-b border-adm-line-soft px-5 py-3.5 sm:px-6">
+        <FilterChips
+          label="Show"
+          value={filter}
+          onChange={setFilter}
+          options={FILTERS.map((f) => ({ value: f.value, label: f.label, count: counts[f.value] }))}
+        />
       </div>
 
-      {error && (
-        <div className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
-
-      {visibleMedia.length ===
-      0 ? (
-        <div className="mt-6 rounded-2xl border border-[#ddd1c8] bg-white p-7 text-sm text-[#786a6d]">
-          Nothing here.
-        </div>
+      {visible.length === 0 ? (
+        <EmptyState
+          icon={<ImageIcon size={20} aria-hidden />}
+          title={filter === "pending" ? "All caught up" : "Nothing here"}
+          body={filter === "pending" ? "New uploads from guests will appear here for you to approve." : undefined}
+        />
       ) : (
-        <div className="mt-6 grid gap-5 sm:grid-cols-2">
-          {visibleMedia.map(
-            (item) => (
-              <article
-                key={
-                  item.id
-                }
-                className="overflow-hidden rounded-2xl border border-[#ddd1c8] bg-white"
-              >
-                <div className="bg-[#261b1d]">
-                  {item.mediaType ===
-                    "photo" ? (
+        <ul className="grid gap-4 p-4 sm:grid-cols-2 sm:p-6 xl:grid-cols-3">
+          {visible.map((item) => {
+            const busy = savingId === item.id;
+            return (
+              <li key={item.id} className="flex flex-col overflow-hidden rounded-xl border border-adm-line bg-white">
+                <div className="relative aspect-[4/5] bg-adm-rail">
+                  {item.mediaType === "photo" ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={
-                        item.mediaUrl
-                      }
-                      alt="Guest submission"
-                      className="max-h-[440px] w-full object-contain"
+                      src={item.mediaUrl}
+                      alt={item.caption ? `Photo from ${item.guestName ?? "a guest"}: ${item.caption}` : `Photo from ${item.guestName ?? "a guest"}`}
+                      loading="lazy"
+                      className="h-full w-full object-contain"
                     />
                   ) : (
-                    <video
-                      src={
-                        item.mediaUrl
-                      }
-                      controls
-                      playsInline
-                      className="max-h-[440px] w-full"
-                    />
+                    <video src={item.mediaUrl} controls playsInline preload="metadata" className="h-full w-full object-contain" />
                   )}
-                </div>
-
-                <div className="p-5">
-                  <div className="flex flex-wrap gap-2">
-                    <span className="rounded-full bg-[#f4ede5] px-3 py-1 text-[10px] uppercase tracking-[0.12em]">
-                      {
-                        item.mediaType
-                      }
-                    </span>
-
+                  <div className="absolute left-2.5 top-2.5 flex gap-1.5">
+                    <Badge tone="neutral">{item.mediaType === "photo" ? "Photo" : item.mediaType === "reel" ? "Reel" : "Video"}</Badge>
                     {item.isFeatured && (
-                      <span className="rounded-full bg-amber-50 px-3 py-1 text-[10px] uppercase tracking-[0.12em] text-amber-700">
-                        Featured
-                      </span>
+                      <Badge tone="gold">
+                        <Star size={11} aria-hidden /> Featured
+                      </Badge>
                     )}
                   </div>
-
-                  {item.guestName && (
-                    <p className="mt-4 font-medium text-[#35151c]">
-                      {
-                        item.guestName
-                      }
-                    </p>
-                  )}
-
-                  {item.caption && (
-                    <p className="mt-2 text-sm leading-6 text-[#786a6d]">
-                      {
-                        item.caption
-                      }
-                    </p>
-                  )}
-
-                  <p className="mt-3 text-xs text-[#9a8b8d]">
-                    {new Date(
-                      item.createdAt,
-                    ).toLocaleString(
-                      "en-IN",
-                    )}
-                  </p>
-
-                  {savingId ===
-                  item.id ? (
-                    <div className="mt-5 flex min-h-11 items-center gap-2 text-sm text-[#786a6d]">
-                      <Loader2
-                        size={
-                          16
-                        }
-                        className="animate-spin"
-                      />
-
-                      Saving
-                    </div>
-                  ) : (
-                    <div className="mt-5 flex flex-wrap gap-2">
-                      {item.status !==
-                        "approved" && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            moderate(
-                              item.id,
-                              "approve",
-                            )
-                          }
-                          className="flex min-h-11 items-center gap-2 rounded-xl bg-[#35151c] px-4 text-sm text-white"
-                        >
-                          <Check
-                            size={
-                              15
-                            }
-                          />
-
-                          Approve
-                        </button>
-                      )}
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          moderate(
-                            item.id,
-                            "feature",
-                          )
-                        }
-                        className="flex min-h-11 items-center gap-2 rounded-xl border border-amber-300 px-4 text-sm text-amber-800"
-                      >
-                        <Star
-                          size={
-                            15
-                          }
-                        />
-
-                        Feature
-                      </button>
-
-                      {item.status ===
-                      "approved" ? (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            moderate(
-                              item.id,
-                              "hide",
-                            )
-                          }
-                          className="flex min-h-11 items-center gap-2 rounded-xl border border-[#ddd1c8] px-4 text-sm"
-                        >
-                          <EyeOff
-                            size={
-                              15
-                            }
-                          />
-
-                          Hide
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            moderate(
-                              item.id,
-                              "reject",
-                            )
-                          }
-                          className="flex min-h-11 items-center gap-2 rounded-xl border border-red-200 px-4 text-sm text-red-700"
-                        >
-                          <X
-                            size={
-                              15
-                            }
-                          />
-
-                          Reject
-                        </button>
-                      )}
+                  {busy && (
+                    <div className="absolute inset-0 grid place-items-center bg-adm-rail/50 text-white">
+                      <Loader2 size={22} className="animate-spin" aria-label="Saving" />
                     </div>
                   )}
                 </div>
-              </article>
-            ),
-          )}
-        </div>
+                <div className="flex flex-1 flex-col p-4">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <p className="min-w-0 truncate text-sm font-semibold text-adm-ink">{item.guestName ?? "A guest"}</p>
+                    <time dateTime={item.createdAt} suppressHydrationWarning className="shrink-0 text-[12.5px] text-adm-faint">
+                      {relativeTime(item.createdAt)}
+                    </time>
+                  </div>
+                  {item.caption && <p className="mt-1 line-clamp-3 text-[13px] leading-relaxed text-adm-muted">{item.caption}</p>}
+
+                  <div className="mt-auto flex flex-wrap gap-2 pt-4" aria-disabled={busy}>
+                    {item.status === "pending" && (
+                      <>
+                        <ActionButton tone="primary" onClick={() => moderate(item, "approve")} icon={<Check size={15} aria-hidden />}>
+                          Approve
+                        </ActionButton>
+                        <ActionButton tone="danger" onClick={() => moderate(item, "reject")} icon={<X size={15} aria-hidden />}>
+                          Reject
+                        </ActionButton>
+                      </>
+                    )}
+                    {item.status === "approved" &&
+                      (item.isFeatured ? (
+                        <ActionButton onClick={() => moderate(item, "approve")} icon={<StarOff size={15} aria-hidden />}>
+                          Unfeature
+                        </ActionButton>
+                      ) : (
+                        <ActionButton tone="gold" onClick={() => moderate(item, "feature")} icon={<Star size={15} aria-hidden />}>
+                          Feature
+                        </ActionButton>
+                      ))}
+                    {item.status === "approved" && (
+                      <ActionButton onClick={() => moderate(item, "hide")} icon={<EyeOff size={15} aria-hidden />}>
+                        Hide
+                      </ActionButton>
+                    )}
+                    {(item.status === "hidden" || item.status === "rejected") && (
+                      <ActionButton tone="primary" onClick={() => moderate(item, "approve")} icon={<RotateCcw size={15} aria-hidden />}>
+                        Put on the wall
+                      </ActionButton>
+                    )}
+                    {item.status === "pending" && (
+                      <ActionButton wide tone="gold" onClick={() => moderate(item, "feature")} icon={<Star size={15} aria-hidden />}>
+                        Approve &amp; feature
+                      </ActionButton>
+                    )}
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       )}
-    </section>
+    </Panel>
   );
 }
