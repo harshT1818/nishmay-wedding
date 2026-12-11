@@ -3,7 +3,6 @@ import path from "node:path";
 
 import { allowedCardPages, buildCeremonies, PRIVATE_CARD_PAGES } from "@/lib/invitations/ceremonies";
 import { resolveInvitation } from "@/lib/invitations/resolveInvitation";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 /** Private Supabase Storage bucket holding page-4/5/6.webp (see scripts/upload-private-kankotri.mjs). */
 const BUCKET = "kankotri-private";
@@ -14,9 +13,15 @@ async function loadPage(page: number): Promise<Uint8Array<ArrayBuffer> | null> {
   try {
     return new Uint8Array(await readFile(path.join(process.cwd(), "private", "kankotri", name)));
   } catch {
-    const { data, error } = await createServerSupabaseClient().storage.from(BUCKET).download(name);
-    if (error || !data) return null;
-    return new Uint8Array(await data.arrayBuffer());
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.SUPABASE_SECRET_KEY;
+    if (!url || !key) return null;
+    const res = await fetch(`${url}/storage/v1/object/${BUCKET}/${name}`, {
+      headers: { apikey: key, Authorization: `Bearer ${key}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return new Uint8Array(await res.arrayBuffer());
   }
 }
 

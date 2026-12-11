@@ -1,7 +1,7 @@
 // One-off: copy private/kankotri/page-{4,5,6}.webp into the private "kankotri-private"
 // Supabase Storage bucket, which the card route reads from in production.
+// Uses the Storage REST API directly (supabase-js needs Node 22+ for WebSocket).
 // Run from the repo root: node scripts/upload-private-kankotri.mjs
-import { createClient } from "@supabase/supabase-js";
 import { readFileSync } from "node:fs";
 
 const env = Object.fromEntries(
@@ -14,20 +14,26 @@ const env = Object.fromEntries(
     }),
 );
 
-const sb = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SECRET_KEY, {
-  auth: { persistSession: false },
-});
+const base = `${env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1`;
+const key = env.SUPABASE_SECRET_KEY;
+const auth = { apikey: key, Authorization: `Bearer ${key}` };
 const bucket = "kankotri-private";
 
-const { error: bucketError } = await sb.storage.createBucket(bucket, { public: false });
-console.log("bucket:", bucketError ? bucketError.message : "created (private)");
+const created = await fetch(`${base}/bucket`, {
+  method: "POST",
+  headers: { ...auth, "Content-Type": "application/json" },
+  body: JSON.stringify({ id: bucket, name: bucket, public: false }),
+});
+console.log("bucket:", created.status, await created.text());
 
 for (const p of [4, 5, 6]) {
-  const { error } = await sb.storage
-    .from(bucket)
-    .upload(`page-${p}.webp`, readFileSync(`private/kankotri/page-${p}.webp`), {
-      contentType: "image/webp",
-      upsert: true,
-    });
-  console.log(`page-${p}.webp:`, error ? error.message : "uploaded");
+  const res = await fetch(`${base}/object/${bucket}/page-${p}.webp`, {
+    method: "POST",
+    headers: { ...auth, "Content-Type": "image/webp", "x-upsert": "true" },
+    body: readFileSync(`private/kankotri/page-${p}.webp`),
+  });
+  console.log(`page-${p}.webp:`, res.status, await res.text());
 }
+
+const check = await fetch(`${base}/bucket/${bucket}`, { headers: auth });
+console.log("bucket is public:", (await check.json()).public);
