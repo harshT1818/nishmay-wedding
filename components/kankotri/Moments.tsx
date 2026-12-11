@@ -7,6 +7,7 @@ import { useRef } from "react";
 
 import { Tx } from "@/components/invitation/WeddingExperience";
 import { ArchWindow, Eyebrow } from "@/components/kankotri/primitives";
+import { Tilt3D, TiltGlare } from "@/components/kankotri/motion3d";
 
 const PHOTOS = [
   { src: "/images/couple/portrait.jpg", alt: "Nishita and Mayur, portrait" },
@@ -44,6 +45,7 @@ export default function Moments() {
         <div className="mt-12 grid grid-cols-3 gap-3 sm:gap-8">
           {PHOTOS.map((p, i) => (
             <motion.div key={p.src} style={{ y: lift[i] }} className={i === 1 ? "mt-10 sm:mt-20" : ""}>
+              <Tilt3D max={10}>
               <ArchWindow className="aspect-[3/4.4] w-full">
                 <motion.div
                   className="absolute inset-0"
@@ -58,7 +60,9 @@ export default function Moments() {
                     className="object-cover"
                   />
                 </motion.div>
+                <TiltGlare />
               </ArchWindow>
+              </Tilt3D>
             </motion.div>
           ))}
         </div>

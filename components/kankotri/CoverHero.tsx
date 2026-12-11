@@ -1,9 +1,9 @@
 "use client";
 
-import { motion, useMotionValue, useScroll, useSpring, useTransform } from "framer-motion";
+import { motion, useScroll, useTransform, type MotionValue } from "framer-motion";
 import { useReduceMotion } from "@/components/kankotri/useReduceMotion";
 import Image from "next/image";
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { ChevronDown } from "lucide-react";
 
 import { couple, ui } from "@/content/kankotri";
@@ -12,45 +12,75 @@ import {
   useWeddingExperience,
 } from "@/components/invitation/WeddingExperience";
 import { CardIcon } from "@/components/kankotri/primitives";
+import { useTiltOffset } from "@/components/kankotri/motion3d";
 
 /** Where the blank medallion sits in cover-blank.jpg (fractions of the image). */
 const MEDALLION = { x: 0.4988, y: 0.737, w: 0.13, h: 0.237 };
 const RATIO = 2400 / 1484;
 
-const PETALS = Array.from({ length: 16 }, (_, i) => ({
+const PETALS = Array.from({ length: 18 }, (_, i) => ({
+  band: i % 3, // 0 far, 1 middle, 2 near
   left: (i * 61) % 100,
   delay: (i * 0.73) % 6,
   duration: 9 + ((i * 37) % 7),
   size: 8 + ((i * 13) % 9),
   drift: ((i % 2 ? 1 : -1) * (20 + ((i * 17) % 40))),
-  hue: i % 3,
+  hue: (i * 7) % 3,
+  flipX: 1.6 + ((i * 29) % 15) / 10,
+  flipY: 2.2 + ((i * 41) % 17) / 10,
 }));
 
-function Petals() {
+/** How each depth band looks and how far it shifts with tilt. */
+const BANDS = [
+  { scale: 0.65, opacity: 0.55, speed: 1.35, shift: 1.1 },
+  { scale: 1, opacity: 0.8, speed: 1, shift: 1.6 },
+  { scale: 1.45, opacity: 0.95, speed: 0.8, shift: 2.4 },
+] as const;
+
+function PetalBand({ band, tx, ty }: { band: 0 | 1 | 2; tx: MotionValue<number>; ty: MotionValue<number> }) {
+  const b = BANDS[band];
+  const x = useTransform(tx, (v) => v * b.shift);
+  const y = useTransform(ty, (v) => v * b.shift);
   return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-      {PETALS.map((p, i) => (
+    <motion.div className="absolute inset-0" style={{ x, y }}>
+      {PETALS.filter((p) => p.band === band).map((p, i) => (
         <motion.span
           key={i}
           className="absolute -top-6 block rounded-[60%_0_60%_0]"
           style={{
             left: `${p.left}%`,
-            width: p.size,
-            height: p.size * 0.8,
+            width: p.size * b.scale,
+            height: p.size * b.scale * 0.8,
             background:
               p.hue === 0 ? "#e8a598" : p.hue === 1 ? "#f0cf86" : "#c2485a",
-            opacity: 0.85,
+            opacity: b.opacity,
+            transformPerspective: 120,
           }}
-          initial={{ y: -40, x: 0, rotate: 0 }}
-          animate={{ y: "110vh", x: p.drift, rotate: 360 }}
+          initial={{ y: -40, x: 0, rotate: 0, rotateX: 0, rotateY: 0 }}
+          animate={{ y: "110vh", x: p.drift, rotate: 360, rotateX: 360, rotateY: 360 }}
           transition={{
-            duration: p.duration,
-            delay: p.delay,
-            repeat: Infinity,
-            ease: "linear",
+            default: {
+              duration: p.duration * b.speed,
+              delay: p.delay,
+              repeat: Infinity,
+              ease: "linear",
+            },
+            // Tumbling on two axes at different rates reads as a real petal.
+            rotateX: { duration: p.flipX, repeat: Infinity, ease: "linear" },
+            rotateY: { duration: p.flipY, repeat: Infinity, ease: "linear" },
           }}
         />
       ))}
+    </motion.div>
+  );
+}
+
+function Petals({ tx, ty }: { tx: MotionValue<number>; ty: MotionValue<number> }) {
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+      <PetalBand band={0} tx={tx} ty={ty} />
+      <PetalBand band={1} tx={tx} ty={ty} />
+      <PetalBand band={2} tx={tx} ty={ty} />
     </div>
   );
 }
@@ -68,21 +98,16 @@ export default function CoverHero() {
   const veil = useTransform(scrollYProgress, [0, 0.85], [0, 1]);
   const copyY = useTransform(scrollYProgress, [0, 1], reduce ? [0, 0] : [0, -80]);
 
-  // Gentle pointer parallax on devices with a mouse
-  const px = useMotionValue(0);
-  const py = useMotionValue(0);
-  const sx = useSpring(px, { stiffness: 60, damping: 18 });
-  const sy = useSpring(py, { stiffness: 60, damping: 18 });
-
-  useEffect(() => {
-    if (reduce || !window.matchMedia("(pointer: fine)").matches) return;
-    const onMove = (e: PointerEvent) => {
-      px.set((e.clientX / window.innerWidth - 0.5) * -18);
-      py.set((e.clientY / window.innerHeight - 0.5) * -12);
-    };
-    window.addEventListener("pointermove", onMove);
-    return () => window.removeEventListener("pointermove", onMove);
-  }, [px, py, reduce]);
+  // Depth: the courtyard (far) shifts least, the names a little more,
+  // the headline and the nearest petals most. Mouse on desktop, tilt on phones.
+  const tilt = useTiltOffset(-9, !reduce);
+  const sx = tilt.x;
+  const sy = tilt.y;
+  // Names sit just above the medallion: a touch more travel than the courtyard.
+  const nameX = useTransform(tilt.x, (v) => v * 1.3);
+  const nameY = useTransform(tilt.y, (v) => v * 1.3);
+  const copyX = useTransform(tilt.x, (v) => v * 1.6);
+  const copyLift = useTransform([copyY, tilt.y], ([s, t]: number[]) => s + t * 1.6);
 
   const name = (text: string, delay: number) => (
     <span className="block overflow-hidden">
@@ -133,9 +158,11 @@ export default function CoverHero() {
         </motion.div>
 
         {/* Names inside the medallion */}
-        <div
+        <motion.div
           className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center text-center"
           style={{
+            x: nameX,
+            y: nameY,
             left: `${MEDALLION.x * 100}%`,
             top: `${MEDALLION.y * 100}%`,
             width: `${MEDALLION.w * 100}%`,
@@ -162,7 +189,7 @@ export default function CoverHero() {
             animate={opened ? { width: "40%" } : undefined}
             transition={{ delay: 1.6, duration: 0.9 }}
           />
-        </div>
+        </motion.div>
       </motion.div>
 
       {/* Legibility veils */}
@@ -170,11 +197,11 @@ export default function CoverHero() {
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[18%] bg-gradient-to-t from-night/90 to-transparent" />
       <motion.div className="pointer-events-none absolute inset-0 bg-night" style={{ opacity: veil }} />
 
-      {opened && !reduce && <Petals />}
+      {opened && !reduce && <Petals tx={tilt.x} ty={tilt.y} />}
 
       {/* Headline copy */}
       <motion.div
-        style={{ y: copyY }}
+        style={{ x: copyX, y: copyLift }}
         className="absolute inset-x-0 top-[13svh] flex flex-col items-center px-6 text-center text-ivory sm:top-[11svh]"
       >
         <motion.div

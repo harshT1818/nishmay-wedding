@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import { useReduceMotion } from "@/components/kankotri/useReduceMotion";
 import { useEffect, useState } from "react";
 
@@ -21,22 +21,76 @@ function useRemaining(iso: string) {
   return ms;
 }
 
+const FLIP = 0.28; // seconds per half-flap
+
+/** One half of a character: the top or bottom half of the glyph, clipped. */
+function Half({ ch, half, shade = false }: { ch: string; half: "top" | "bottom"; shade?: boolean }) {
+  return (
+    <span
+      className={`absolute inset-x-0 h-1/2 overflow-hidden bg-sindoor-deep ${half === "top" ? "rounded-t-[0.08em]" : "rounded-b-[0.08em]"}`}
+      style={{ top: half === "top" ? 0 : "50%" }}
+    >
+      <span
+        className="absolute inset-x-0 h-[200%] text-center"
+        style={{ top: half === "top" ? 0 : "-100%", lineHeight: "1.1em" }}
+      >
+        {ch}
+      </span>
+      {shade && <span className="absolute inset-0 bg-black/25" />}
+    </span>
+  );
+}
+
+/**
+ * Split-flap digit: the top half of the old number folds down over the
+ * middle, then the bottom half of the new one lands, as on a station board.
+ */
 function Digit({ value }: { value: string }) {
   const reduce = useReduceMotion();
+  const [shown, setShown] = useState(value);
+
+  useEffect(() => {
+    if (value === shown) return;
+    const id = window.setTimeout(() => setShown(value), reduce ? 0 : FLIP * 2000);
+    return () => window.clearTimeout(id);
+  }, [value, shown, reduce]);
+
+  if (reduce) {
+    return <span className="relative inline-block h-[1.1em] w-[0.62em] text-center align-bottom" style={{ lineHeight: "1.1em" }}>{value}</span>;
+  }
+
+  const flipping = value !== shown;
   return (
-    <span className="relative inline-block h-[1.1em] w-[0.62em] overflow-hidden align-bottom">
-      <AnimatePresence initial={false} mode="popLayout">
-        <motion.span
-          key={value}
-          className="absolute inset-0 text-center"
-          initial={reduce ? { opacity: 0 } : { y: "-100%", opacity: 0 }}
-          animate={{ y: "0%", opacity: 1 }}
-          exit={reduce ? { opacity: 0 } : { y: "100%", opacity: 0 }}
-          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-        >
-          {value}
-        </motion.span>
-      </AnimatePresence>
+    <span className="relative mx-[0.02em] inline-block h-[1.1em] w-[0.62em] align-bottom" style={{ perspective: 240 }}>
+      {/* Behind the flaps: new top half, old bottom half */}
+      <Half ch={value} half="top" />
+      <Half ch={flipping ? shown : value} half="bottom" />
+      {flipping && (
+        <>
+          <motion.span
+            key={`top-${shown}-${value}`}
+            className="absolute inset-0"
+            style={{ backfaceVisibility: "hidden" }}
+            initial={{ rotateX: 0 }}
+            animate={{ rotateX: -90 }}
+            transition={{ duration: FLIP, ease: "easeIn" }}
+          >
+            <Half ch={shown} half="top" />
+          </motion.span>
+          <motion.span
+            key={`bottom-${shown}-${value}`}
+            className="absolute inset-0"
+            style={{ backfaceVisibility: "hidden" }}
+            initial={{ rotateX: 90 }}
+            animate={{ rotateX: 0 }}
+            transition={{ duration: FLIP, delay: FLIP, ease: "easeOut" }}
+          >
+            <Half ch={value} half="bottom" shade />
+          </motion.span>
+        </>
+      )}
+      {/* The hinge line across the middle */}
+      <span aria-hidden className="absolute inset-x-[6%] top-1/2 h-px -translate-y-1/2 bg-black/35" />
     </span>
   );
 }

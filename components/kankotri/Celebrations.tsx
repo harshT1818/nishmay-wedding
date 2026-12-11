@@ -10,6 +10,19 @@ import { formatMuhurat, ui, type Muhurat } from "@/content/kankotri";
 import type { CeremonyView } from "@/lib/invitations/ceremony-types";
 import { Tx, useWeddingExperience } from "@/components/invitation/WeddingExperience";
 import { ArchWindow, CardIcon, Eyebrow } from "@/components/kankotri/primitives";
+import { Tilt3D, TiltGlare } from "@/components/kankotri/motion3d";
+
+/** Date and venue tiles fold down into place, like a card flap opening. */
+const flap = (reduce: boolean, delay: number) =>
+  reduce
+    ? {}
+    : {
+        initial: { rotateX: -80, opacity: 0 },
+        whileInView: { rotateX: 0, opacity: 1 },
+        viewport: { once: true, amount: 0.6 },
+        transition: { delay, duration: 0.9, ease: [0.16, 1, 0.3, 1] as const },
+        style: { transformPerspective: 700, originY: 0 },
+      };
 
 const copy = {
   eyebrow: { en: "The celebrations", gu: "શુભ પ્રસંગો" },
@@ -186,7 +199,8 @@ function Ceremony({ c, index }: { c: CeremonyView; index: number }) {
                 }}
                 transition={{ duration: 1.2, ease: [0.7, 0, 0.2, 1] }}
               >
-              <ArchWindow className="mx-auto aspect-[4/3] w-full max-w-md lg:aspect-[3/4]">
+              <Tilt3D max={6} className="mx-auto w-full max-w-md">
+              <ArchWindow className="aspect-[4/3] w-full lg:aspect-[3/4]">
                 <motion.div
                   className="absolute inset-0"
                   variants={{ hidden: { scale: 1.25 }, shown: { scale: 1 } }}
@@ -202,7 +216,9 @@ function Ceremony({ c, index }: { c: CeremonyView; index: number }) {
                   />
                 </motion.div>
                 <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/50 to-transparent" />
+                <TiltGlare />
               </ArchWindow>
+              </Tilt3D>
               </motion.div>
             </motion.div>
             <div className="-mt-9 flex justify-center">
@@ -231,7 +247,7 @@ function Ceremony({ c, index }: { c: CeremonyView; index: number }) {
           )}
 
           <dl className="mt-7 grid gap-3 sm:grid-cols-2">
-            <div className="rounded-2xl border border-white/12 bg-black/15 p-4">
+            <motion.div {...flap(reduce, 0)} className="rounded-2xl border border-white/12 bg-black/15 p-4">
               <dt className="k-caps text-[11px] tracking-[0.26em] text-gold/90">
                 <Tx v={c.tithi ?? copy.date} />
               </dt>
@@ -243,8 +259,8 @@ function Ceremony({ c, index }: { c: CeremonyView; index: number }) {
                   </span>
                 )}
               </dd>
-            </div>
-            <div className="rounded-2xl border border-white/12 bg-black/15 p-4">
+            </motion.div>
+            <motion.div {...flap(reduce, 0.12)} className="rounded-2xl border border-white/12 bg-black/15 p-4">
               <dt className="k-caps flex items-center gap-1.5 text-[11px] tracking-[0.26em] text-gold/90">
                 <MapPin size={12} aria-hidden /> <Tx v={copy.venue} />
               </dt>
@@ -258,7 +274,7 @@ function Ceremony({ c, index }: { c: CeremonyView; index: number }) {
                   </span>
                 )}
               </dd>
-            </div>
+            </motion.div>
           </dl>
 
           {c.schedule.length > 0 && (
@@ -398,10 +414,11 @@ export default function Celebrations({ items }: { items: CeremonyView[] }) {
           {items.map((c, i) => (
             <motion.div
               key={c.id}
-              initial={reduce ? false : { opacity: 0, y: 40 }}
-              whileInView={{ opacity: 1, y: 0 }}
+              initial={reduce ? false : { opacity: 0, y: 60, rotateX: 14 }}
+              whileInView={{ opacity: 1, y: 0, rotateX: 0 }}
               viewport={{ once: true, amount: 0.08 }}
-              transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
+              transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}
+              style={{ transformPerspective: 1600, originY: 0 }}
             >
               <Ceremony c={c} index={i} />
             </motion.div>

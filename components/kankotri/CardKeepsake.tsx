@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion, type PanInfo } from "framer-motion";
+import { AnimatePresence, motion, useTransform, type PanInfo } from "framer-motion";
 import { useReduceMotion } from "@/components/kankotri/useReduceMotion";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight, Maximize2, X, ZoomIn, ZoomOut } from "lucide-react";
@@ -9,6 +9,33 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { keepsake } from "@/content/kankotri";
 import { Tx, useT } from "@/components/invitation/WeddingExperience";
 import { Eyebrow } from "@/components/kankotri/primitives";
+import { useTiltOffset } from "@/components/kankotri/motion3d";
+
+const TURN_EASE = [0.45, 0, 0.2, 1] as const;
+
+/**
+ * Cards hinge on their left edge like pages. Forward: the top page lifts and
+ * turns over to the left. Back: the previous page turns back onto the stack.
+ */
+const cardVariants = {
+  enter: ({ dir, reduce }: { dir: 1 | -1; reduce: boolean }) =>
+    reduce
+      ? { opacity: 0 }
+      : dir === 1
+        ? { opacity: 0, y: 30, z: -160, scale: 0.9 }
+        : { opacity: 0, rotateY: -150 },
+  exit: ({ dir, reduce }: { dir: 1 | -1; reduce: boolean }) =>
+    reduce
+      ? { opacity: 0 }
+      : dir === 1
+        ? {
+            rotateY: -165,
+            opacity: 0,
+            // Stay solid while the page lifts; fade only once it is past edge-on.
+            transition: { duration: 0.75, ease: TURN_EASE, opacity: { duration: 0.25, delay: 0.45 } },
+          }
+        : { z: -220, opacity: 0, transition: { duration: 0.4 } },
+};
 
 export type KeepsakePage = { page: number; src: string };
 
@@ -155,6 +182,10 @@ export default function CardKeepsake({ pages: entries }: { pages: KeepsakePage[]
   const [open, setOpen] = useState(false);
   const [dir, setDir] = useState<1 | -1>(1);
   const dragged = useRef(false);
+  // The whole stack leans with the phone or mouse, so the cards read as layers.
+  const lean = useTiltOffset(1, !reduce);
+  const stackRotateY = useTransform(lean.x, (v) => v * 6);
+  const stackRotateX = useTransform(lean.y, (v) => v * -4);
 
   const go = useCallback(
     (d: 1 | -1) => {
@@ -226,27 +257,30 @@ export default function CardKeepsake({ pages: entries }: { pages: KeepsakePage[]
 
           <div>
             <div className="relative mx-auto aspect-[1800/1170] w-full max-w-2xl" style={{ perspective: 1400 }}>
-              <AnimatePresence initial={false} custom={dir}>
+              <motion.div
+                className="absolute inset-0"
+                style={reduce ? undefined : { rotateX: stackRotateX, rotateY: stackRotateY, transformStyle: "preserve-3d" }}
+              >
+              <AnimatePresence initial={false} custom={{ dir, reduce }}>
                 {stack
                   .map((p, k) => (
                     <motion.div
                       key={p}
-                      custom={dir}
+                      custom={{ dir, reduce }}
                       className="absolute inset-0"
-                      style={{ zIndex: 10 - k }}
-                      initial={reduce ? { opacity: 0 } : { opacity: 0, y: 30, rotate: 0, scale: 0.9 }}
+                      style={{ zIndex: 10 - k, originX: 0, backfaceVisibility: "hidden" }}
+                      variants={cardVariants}
+                      initial="enter"
                       animate={{
                         opacity: 1,
                         x: k * 10,
                         y: k * -14,
+                        z: reduce ? 0 : k * -40,
                         rotate: k === 0 ? 0 : k === 1 ? 3 : -3,
+                        rotateY: 0,
                         scale: 1 - k * 0.04,
                       }}
-                      exit={
-                        reduce
-                          ? { opacity: 0 }
-                          : { x: dir === 1 ? "-120%" : "120%", rotate: dir === 1 ? -14 : 14, opacity: 0, transition: { duration: 0.45 } }
-                      }
+                      exit="exit"
                       transition={{ type: "spring", stiffness: 220, damping: 26 }}
                       drag={k === 0 && !reduce ? "x" : false}
                       dragSnapToOrigin
@@ -285,6 +319,7 @@ export default function CardKeepsake({ pages: entries }: { pages: KeepsakePage[]
                   ))
                   .reverse()}
               </AnimatePresence>
+              </motion.div>
             </div>
 
             <div className="mt-8 flex items-center justify-center gap-4">

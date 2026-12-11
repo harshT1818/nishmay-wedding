@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useTransform } from "framer-motion";
 import { useReduceMotion } from "@/components/kankotri/useReduceMotion";
 import { Volume2 } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -12,6 +12,7 @@ import {
 } from "@/components/invitation/WeddingExperience";
 import { ARCH_PATH, CardIcon } from "@/components/kankotri/primitives";
 import { LangToggle } from "@/components/kankotri/TopBar";
+import { requestTiltPermission, useTiltOffset } from "@/components/kankotri/motion3d";
 
 const EASE = [0.7, 0, 0.2, 1] as const;
 
@@ -59,6 +60,28 @@ function Door({ side, open }: { side: "left" | "right"; open: boolean }) {
       />
       <div className="absolute inset-x-0 top-0 h-3 bg-gradient-to-b from-gold-deep to-transparent" />
       <div className="absolute inset-x-0 bottom-0 h-3 bg-gradient-to-t from-gold-deep to-transparent" />
+      {!reduce && (
+        <>
+          {/* The door darkens as it turns away from the light... */}
+          <motion.div
+            className="absolute inset-0 bg-black"
+            initial={false}
+            animate={{ opacity: open ? 0.7 : 0 }}
+            transition={{ duration: 1.5, ease: EASE, delay: 0.25 }}
+          />
+          {/* ...and a band of gold light slides across it as it swings. */}
+          <motion.div
+            className="absolute inset-y-0 w-1/2 bg-gradient-to-r from-transparent via-gold-bright/45 to-transparent mix-blend-screen"
+            initial={false}
+            animate={
+              open
+                ? { x: isLeft ? ["-100%", "220%"] : ["220%", "-100%"], opacity: [0, 1, 0] }
+                : { x: "-100%", opacity: 0 }
+            }
+            transition={{ duration: 1.1, ease: "easeInOut", delay: 0.3 }}
+          />
+        </>
+      )}
     </motion.div>
   );
 }
@@ -69,6 +92,14 @@ export default function Gate({ guestName }: { guestName: string }) {
   const { opened, startExperience } = useWeddingExperience();
   const reduce = useReduceMotion();
   const [gone, setGone] = useState(false);
+  // Before opening, the invitation card leans gently with the phone or mouse.
+  const lean = useTiltOffset(1, !reduce && !opened);
+  const cardRotateY = useTransform(lean.x, (v) => v * 7);
+  const cardRotateX = useTransform(lean.y, (v) => v * -7);
+  const open = () => {
+    requestTiltPermission();
+    startExperience();
+  };
   // A tap before React hydrates would be lost; keep the buttons inert until then.
   const hydrated = useSyncExternalStore(noopSubscribe, () => true, () => false);
 
@@ -114,7 +145,9 @@ export default function Gate({ guestName }: { guestName: string }) {
             animate={opened ? { opacity: 0, scale: 1.08 } : { opacity: 1, scale: 1 }}
             transition={{ duration: 0.45, ease: "easeIn" }}
           >
-            <div className="relative flex flex-col items-center rounded-[28px] border border-gold/40 bg-night/85 px-7 pb-8 pt-7 shadow-[0_30px_80px_rgba(0,0,0,0.5)] backdrop-blur-sm">
+            <motion.div
+              style={reduce ? undefined : { rotateX: cardRotateX, rotateY: cardRotateY, transformPerspective: 1000 }}
+              className="relative flex flex-col items-center rounded-[28px] border border-gold/40 bg-night/85 px-7 pb-8 pt-7 shadow-[0_30px_80px_rgba(0,0,0,0.5)] backdrop-blur-sm">
             <motion.p
               initial={reduce ? false : { opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
@@ -136,7 +169,7 @@ export default function Gate({ guestName }: { guestName: string }) {
             {/* The seal */}
             <motion.button
               type="button"
-              onClick={startExperience}
+              onClick={open}
               disabled={opened || !hydrated}
               aria-busy={!hydrated}
               initial={reduce ? false : { opacity: 0, scale: 0.8 }}
@@ -172,7 +205,7 @@ export default function Gate({ guestName }: { guestName: string }) {
             >
               <button
                 type="button"
-                onClick={startExperience}
+                onClick={open}
                 disabled={opened || !hydrated}
               aria-busy={!hydrated}
                 className="k-focus k-caps inline-flex min-h-12 items-center gap-3 rounded-full border border-gold/60 bg-gold/10 px-7 text-xs tracking-[0.22em] text-gold-bright backdrop-blur-sm transition hover:bg-gold hover:text-night"
@@ -184,7 +217,7 @@ export default function Gate({ guestName }: { guestName: string }) {
                 <Tx v={ui.soundHint} />
               </p>
             </motion.div>
-            </div>
+            </motion.div>
           </motion.div>
         </motion.div>
       )}
