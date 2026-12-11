@@ -5,81 +5,212 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 
 /*
- * Finale: marigold and rose petals tumbling down through the footer, with
- * gold dust drifting up. One instanced mesh for every petal, one point
- * cloud for the dust.
+ * Finale: marigold and rose petals drifting down through the footer, with
+ * gold dust rising. Every petal is one instance of a single mesh; its shape,
+ * colour, veins and translucency are drawn in the shader.
  */
 
-const PETAL_COLORS = ["#f5a623", "#f7c548", "#e8772e", "#f08a24", "#c2485a", "#e8a598"];
+/* ------------------------------------------------------------------ */
+/* Petal look                                                          */
+/* ------------------------------------------------------------------ */
 
-function petalGeometry() {
-  const s = new THREE.Shape()
-    .moveTo(0, 0)
-    .bezierCurveTo(0.6, 0.3, 0.5, 1.0, 0, 1.3)
-    .bezierCurveTo(-0.5, 1.0, -0.6, 0.3, 0, 0);
-  const g = new THREE.ShapeGeometry(s, 10);
-  // Cup the petal slightly so it catches light as it turns.
-  const pos = g.attributes.position;
-  for (let i = 0; i < pos.count; i += 1) {
-    const x = pos.getX(i);
-    pos.setZ(i, x * x * 0.6);
+const MARIGOLD = ["#f59e0b", "#fbbf24", "#f97316", "#ea7a12", "#fcc341", "#f28c1c"];
+const ROSE = ["#b8243c", "#d6455d", "#c2185b", "#e58a96", "#9e1b32"];
+
+const PETAL_VERTEX = /* glsl */ `
+  attribute float aType;   // 0 marigold, 1 rose
+  attribute vec3 aColor;
+  varying vec2 vUv;
+  varying vec3 vNormal;
+  varying vec3 vWorld;
+  varying float vType;
+  varying vec3 vColor;
+  varying float vDepth;
+  void main() {
+    vUv = uv;
+    vType = aType;
+    vColor = aColor;
+    vec3 p = position;
+    // Cup across the width and curl back toward the tip; roses cup more.
+    float cup = mix(0.45, 0.8, aType);
+    float curl = mix(0.35, 0.18, aType);
+    float along = p.y + 0.5;
+    p.z += cup * p.x * p.x - curl * along * along;
+    vec3 n = normalize(vec3(-2.0 * cup * p.x, 2.0 * curl * along, 1.0));
+
+    mat4 m = modelMatrix;
+    #ifdef USE_INSTANCING
+      m = modelMatrix * instanceMatrix;
+    #endif
+    vec4 world = m * vec4(p, 1.0);
+    vWorld = world.xyz;
+    vNormal = normalize(mat3(m) * n);
+    vec4 mv = viewMatrix * world;
+    vDepth = -mv.z;
+    gl_Position = projectionMatrix * mv;
   }
-  g.center();
-  g.scale(0.09, 0.09, 0.09);
-  g.computeVertexNormals();
-  return g;
+`;
+
+const PETAL_FRAGMENT = /* glsl */ `
+  uniform vec3 uLightDir;
+  uniform vec3 uLightColor;
+  uniform vec3 uAmbient;
+  uniform vec3 uFog;
+  varying vec2 vUv;
+  varying vec3 vNormal;
+  varying vec3 vWorld;
+  varying float vType;
+  varying vec3 vColor;
+  varying float vDepth;
+
+  // 1 inside the petal outline, 0 outside, with a one-pixel soft edge.
+  // uv.y runs base (0) to tip (1).
+  float inside(float v, float edge, float aa) {
+    return 1.0 - smoothstep(edge - aa, edge + aa, v);
+  }
+  float outline(vec2 uv, float rose) {
+    float y = uv.y;
+    float x = abs(uv.x - 0.5);
+    float ax = fwidth(uv.x);
+    float ay = fwidth(uv.y);
+    // Marigold: slim at the base, broad frilled top.
+    float wM = 0.47 * pow(sin(3.14159 * clamp(y * 0.6 + 0.06, 0.0, 1.0)), 0.7) * smoothstep(-0.05, 0.3, y);
+    float frill = 0.07 * (0.5 + 0.5 * cos((uv.x - 0.5) * 42.0));
+    float inM = inside(x, wM, ax) * inside(y, 0.98 - frill, ay);
+    // Rose: broad and round with a soft notch at the tip.
+    float wR = 0.5 * sqrt(max(0.0, sin(3.14159 * clamp(y * 0.97, 0.0, 1.0)))) * smoothstep(-0.02, 0.2, y);
+    float notch = 0.06 * (1.0 - smoothstep(0.0, 0.1, x));
+    float inR = inside(x, wR, ax) * inside(y, 0.985 - notch, ay);
+    return mix(inM, inR, rose);
+  }
+
+  void main() {
+    float mask = outline(vUv, vType);
+    if (mask < 0.02) discard;
+    float y = vUv.y;
+    vec3 base = vColor;
+
+    // Deeper colour at the base, lighter and warmer at the edge.
+    vec3 col = mix(base * mix(0.68, 0.45, vType), base, smoothstep(0.0, 0.4, y));
+    col = mix(col, min(base * 1.18 + 0.06, vec3(1.0)), smoothstep(0.55, 1.0, y) * 0.55);
+    // Fine veins fanning out from the base.
+    float fan = (vUv.x - 0.5) / max(y, 0.06);
+    float vein = pow(0.5 + 0.5 * cos(fan * mix(70.0, 48.0, vType)), 8.0);
+    col *= 1.0 - 0.14 * vein * smoothstep(0.05, 0.5, y) * (1.0 - smoothstep(0.85, 1.0, y));
+
+    vec3 N = normalize(vNormal);
+    if (!gl_FrontFacing) N = -N;
+    vec3 L = normalize(uLightDir);
+    vec3 V = normalize(cameraPosition - vWorld);
+    // Wrapped light: a petal is thin, so even its shaded side is softly lit.
+    float diff = max(dot(N, L) * 0.6 + 0.4, 0.0);
+    // ...and it glows warm when the light is behind it.
+    float through = max(dot(-N, L), 0.0) * (0.5 + 0.5 * max(dot(-L, V), 0.0));
+    float sheen = pow(max(dot(reflect(-L, N), V), 0.0), 18.0) * mix(0.22, 0.35, vType);
+
+    vec3 lit = col * (uAmbient + diff * uLightColor) + col * through * 0.55 * uLightColor + sheen * uLightColor;
+
+    // Distant petals sink into the evening air.
+    float haze = smoothstep(5.5, 9.5, vDepth) * 0.35;
+    gl_FragColor = vec4(mix(lit, uFog, haze), mask);
+  }
+`;
+
+function makePetals(count: number) {
+  const geo = new THREE.PlaneGeometry(1, 1, 10, 10);
+  const types = new Float32Array(count);
+  const colors = new Float32Array(count * 3);
+  const c = new THREE.Color();
+  for (let i = 0; i < count; i += 1) {
+    const rose = Math.random() < 0.35;
+    types[i] = rose ? 1 : 0;
+    const pool = rose ? ROSE : MARIGOLD;
+    c.set(pool[Math.floor(Math.random() * pool.length)]);
+    // A little natural variation between petals of the same colour.
+    c.offsetHSL((Math.random() - 0.5) * 0.02, 0, (Math.random() - 0.5) * 0.06);
+    // The shader works in screen (sRGB) colour, not three.js's linear space.
+    c.convertLinearToSRGB();
+    colors.set([c.r, c.g, c.b], i * 3);
+  }
+  geo.setAttribute("aType", new THREE.InstancedBufferAttribute(types, 1));
+  geo.setAttribute("aColor", new THREE.InstancedBufferAttribute(colors, 3));
+  const mat = new THREE.ShaderMaterial({
+    vertexShader: PETAL_VERTEX,
+    fragmentShader: PETAL_FRAGMENT,
+    side: THREE.DoubleSide,
+    // Turns the soft edge into multisampled coverage: smooth outlines
+    // without sorting the petals back to front.
+    alphaToCoverage: true,
+    uniforms: {
+      uLightDir: { value: new THREE.Vector3(0.35, 0.85, 0.55).normalize() },
+      uLightColor: { value: new THREE.Color(1.0, 0.9, 0.76) },
+      uAmbient: { value: new THREE.Color(0.3, 0.36, 0.36) },
+      uFog: { value: new THREE.Color("#0f3a38").convertLinearToSRGB() },
+    },
+  });
+  return { geometry: geo, material: mat, types };
 }
+
+/* ------------------------------------------------------------------ */
+/* How petals fall                                                     */
+/* ------------------------------------------------------------------ */
 
 type Petal = {
   x: number;
   y: number;
   z: number;
-  fall: number;
-  sway: number;
-  swayRate: number;
+  drop: number; // fall speed when flat to the air
+  swing: number; // how far it glides side to side
+  rate: number; // swing rate
   phase: number;
-  rx: number;
-  ry: number;
-  rz: number;
-  spin: THREE.Vector3;
-  scale: number;
+  heading: number; // direction of the glide
+  yaw: number;
+  yawRate: number;
+  tumble: number; // 0 for gliders; tumbling petals turn over as they fall
+  tumbleAngle: number;
+  size: number;
 };
+
+function newPetal(w: number, h: number, rose: boolean, anywhere: boolean): Petal {
+  const tumbler = Math.random() < 0.25;
+  return {
+    x: (Math.random() - 0.5) * w * 1.15,
+    y: anywhere ? (Math.random() - 0.5) * h : h / 2 + 0.3 + Math.random() * 1.2,
+    z: -3 + Math.random() * 4.5,
+    drop: 0.28 + Math.random() * 0.22,
+    swing: 0.18 + Math.random() * 0.3,
+    rate: 1.4 + Math.random() * 1.2,
+    phase: Math.random() * Math.PI * 2,
+    heading: Math.random() * Math.PI * 2,
+    yaw: Math.random() * Math.PI * 2,
+    yawRate: (Math.random() - 0.5) * 0.8,
+    tumble: tumbler ? 2 + Math.random() * 3 : 0,
+    tumbleAngle: Math.random() * Math.PI * 2,
+    size: (rose ? 0.17 : 0.12) * (0.75 + Math.random() * 0.5),
+  };
+}
 
 function Petals({ count }: { count: number }) {
   const mesh = useRef<THREE.InstancedMesh | null>(null);
   const viewport = useThree((s) => s.viewport);
-  const geo = useMemo(() => petalGeometry(), []);
+  const { geometry, material, types } = useMemo(() => makePetals(count), [count]);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const petals = useRef<Petal[]>([]);
-  useEffect(() => () => geo.dispose(), [geo]);
 
-  const spread = (w: number, h: number, initial: boolean): Petal => ({
-    x: (Math.random() - 0.5) * w * 1.1,
-    y: initial ? (Math.random() - 0.5) * h : h / 2 + 0.3 + Math.random() * 0.8,
-    z: -2.5 + Math.random() * 4,
-    fall: 0.35 + Math.random() * 0.4,
-    sway: 0.15 + Math.random() * 0.35,
-    swayRate: 0.6 + Math.random() * 0.9,
-    phase: Math.random() * Math.PI * 2,
-    rx: Math.random() * Math.PI * 2,
-    ry: Math.random() * Math.PI * 2,
-    rz: Math.random() * Math.PI * 2,
-    spin: new THREE.Vector3(0.8 + Math.random() * 2, 0.5 + Math.random() * 1.6, 0.3 + Math.random()),
-    scale: 0.7 + Math.random() * 0.7,
-  });
+  useEffect(
+    () => () => {
+      geometry.dispose();
+      material.dispose();
+    },
+    [geometry, material],
+  );
 
-  // Seed once the viewport is known; colours are fixed per petal.
   useEffect(() => {
-    const m = mesh.current;
-    if (!m) return;
-    petals.current = Array.from({ length: count }, () => spread(viewport.width, viewport.height, true));
-    const c = new THREE.Color();
-    for (let i = 0; i < count; i += 1) {
-      m.setColorAt(i, c.set(PETAL_COLORS[i % PETAL_COLORS.length]));
-    }
-    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    petals.current = Array.from({ length: count }, (_, i) =>
+      newPetal(viewport.width, viewport.height, types[i] === 1, true),
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [count]);
+  }, [count, types]);
 
   useFrame(({ clock }, rawDt) => {
     const m = mesh.current;
@@ -87,26 +218,43 @@ function Petals({ count }: { count: number }) {
     const dt = Math.min(rawDt, 0.05); // no jump after a tab switch
     const t = clock.elapsedTime;
     const bottom = -viewport.height / 2 - 0.4;
+
     petals.current.forEach((p, i) => {
-      p.y -= p.fall * dt;
-      if (p.y < bottom) petals.current[i] = p = spread(viewport.width, viewport.height, false);
-      p.rx += p.spin.x * dt;
-      p.ry += p.spin.y * dt;
-      p.rz += p.spin.z * dt;
-      dummy.position.set(p.x + Math.sin(t * p.swayRate + p.phase) * p.sway, p.y, p.z);
-      dummy.rotation.set(p.rx, p.ry, p.rz);
-      dummy.scale.setScalar(p.scale);
+      if (p.y < bottom) petals.current[i] = p = newPetal(viewport.width, viewport.height, types[i] === 1, false);
+      const s = Math.sin(t * p.rate + p.phase);
+      const c = Math.cos(t * p.rate + p.phase);
+
+      if (p.tumble > 0) {
+        // Edge-on to the air for part of each turn, so it falls in surges.
+        p.tumbleAngle += p.tumble * dt;
+        p.y -= p.drop * (1.2 + 0.5 * Math.abs(Math.sin(p.tumbleAngle))) * dt;
+        p.x += Math.cos(p.heading) * 0.12 * dt;
+        p.z += Math.sin(p.heading) * 0.12 * dt;
+      } else {
+        // Pendulum glide: fastest through the middle of the swing, slowing
+        // and dropping less at each end.
+        p.y -= p.drop * (0.55 + 0.45 * Math.abs(s)) * dt;
+        p.x += Math.cos(p.heading) * c * p.swing * p.rate * dt;
+        p.z += Math.sin(p.heading) * c * p.swing * p.rate * dt * 0.5;
+      }
+      p.yaw += p.yawRate * dt;
+
+      dummy.position.set(p.x, p.y, p.z);
+      if (p.tumble > 0) {
+        dummy.rotation.set(p.tumbleAngle, p.yaw, p.tumbleAngle * 0.4, "YXZ");
+      } else {
+        // Lies nearly flat, rocking into each swing.
+        // Tilted toward the viewer so we see its face, not its edge.
+        dummy.rotation.set(-Math.PI / 2 + 0.8 + s * 0.35, p.yaw, s * 0.45, "YXZ");
+      }
+      dummy.scale.setScalar(p.size);
       dummy.updateMatrix();
       m.setMatrixAt(i, dummy.matrix);
     });
     m.instanceMatrix.needsUpdate = true;
   });
 
-  return (
-    <instancedMesh ref={mesh} args={[geo, undefined, count]} frustumCulled={false}>
-      <meshStandardMaterial side={THREE.DoubleSide} roughness={0.55} metalness={0.05} />
-    </instancedMesh>
-  );
+  return <instancedMesh ref={mesh} args={[geometry, material, count]} frustumCulled={false} />;
 }
 
 const dustVertex = /* glsl */ `
@@ -192,8 +340,6 @@ function Scene() {
   const portrait = useThree((s) => s.size.height > s.size.width);
   return (
     <>
-      <ambientLight intensity={0.9} />
-      <directionalLight position={[2, 4, 5]} intensity={2.2} color="#ffe2b0" />
       <Petals count={portrait ? 55 : 100} />
       <Dust count={portrait ? 50 : 90} />
     </>
