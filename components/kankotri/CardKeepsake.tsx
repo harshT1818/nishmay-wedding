@@ -264,7 +264,7 @@ export default function CardKeepsake({ pages: entries }: { pages: KeepsakePage[]
                           if (k === 0 && !dragged.current) setOpen(true);
                         }}
                         className="k-focus group relative block h-full w-full cursor-grab overflow-hidden rounded-md bg-[#f1d9c3] shadow-[0_30px_60px_rgba(0,0,0,0.45)] ring-1 ring-gold/30"
-                        aria-label={`${t(keepsake.pages[p])} — open full size`}
+                        aria-label={`${t(keepsake.pages[p])}, open full size`}
                       >
                         <Image
                           src={srcOf(p)}

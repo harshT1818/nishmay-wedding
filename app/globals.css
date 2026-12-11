@@ -128,7 +128,7 @@ button {
   }
 }
 /* =========================================================
-   Kankotri theme — jewel tones lifted from the printed card
+   Kankotri theme - jewel tones lifted from the printed card
    ========================================================= */
 
 @theme {
@@ -210,7 +210,7 @@ button {
   letter-spacing: normal;
 }
 
-/* Gold diamond lattice — the card's border, as a repeating band */
+/* Gold diamond lattice - the card's border, as a repeating band */
 .k-lattice {
   height: 14px;
   background-color: #4f0c18;

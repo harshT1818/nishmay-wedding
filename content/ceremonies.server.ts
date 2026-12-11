@@ -57,7 +57,7 @@ const borivaliAddress: L = {
 };
 
 export const ceremonies: Record<CardCeremony["kind"], CardCeremony> = {
-  // (card p.4) માંગલિક પ્રસંગો — Sunday, Maha Sud Atham, 14-02-2027
+  // (card p.4) માંગલિક પ્રસંગો - Sunday, Maha Sud Atham, 14-02-2027
   mangalik: {
     kind: "mangalik",
     title: { en: "Mangalik Prasang", gu: "માંગલિક પ્રસંગો" },
@@ -69,7 +69,7 @@ export const ceremonies: Record<CardCeremony["kind"], CardCeremony> = {
     tithi: { en: "Maha Sud Atham", gu: "મહા સુદ આઠમ" },
     endTime: "14:30", // VERIFY: not printed; used only for the calendar entry
     venue: {
-      // Printed as "મેગા ગ્રિલ્સ". The events table says "Mega Thrills Banquet" — VERIFY.
+      // Printed as "મેગા ગ્રિલ્સ". The events table says "Mega Thrills Banquet" - VERIFY.
       name: { en: "Mega Grills", gu: "મેગા ગ્રિલ્સ" },
       address: borivaliAddress,
     },
@@ -107,7 +107,7 @@ export const ceremonies: Record<CardCeremony["kind"], CardCeremony> = {
         title: { en: "Mameru", gu: "મામેરું" },
         note: {
           // The card lists the Raval family under Mameru; we don't restate the relationship.
-          en: "The Raval family bring the mameru — gifts and blessings for the bride.", // VERIFY
+          en: "The Raval family bring the mameru: gifts and blessings for the bride.", // VERIFY
           gu: "રાવલ પરિવાર તરફથી રૂડું મામેરું શોભાવશે.", // (card p.4, adapted)
         },
         icon: "namaste",
@@ -133,7 +133,7 @@ export const ceremonies: Record<CardCeremony["kind"], CardCeremony> = {
     ],
   },
 
-  // (card p.5) સંગીત સંધ્યા અને રાસ ગરબા — Sunday, Maha Sud Atham, 14-02-2027
+  // (card p.5) સંગીત સંધ્યા અને રાસ ગરબા - Sunday, Maha Sud Atham, 14-02-2027
   sangeet: {
     kind: "sangeet",
     title: { en: "Sangeet Sandhya & Raas Garba", gu: "સંગીત સંધ્યા અને રાસ ગરબા" },
@@ -150,7 +150,7 @@ export const ceremonies: Record<CardCeremony["kind"], CardCeremony> = {
     },
     cardPage: 5,
     verse: {
-      en: "Songs in the air and dancing feet — let's make this Sangeet evening the most memorable night.", // VERIFY translation
+      en: "Songs in the air and dancing feet, let's make this Sangeet evening the most memorable night.", // VERIFY translation
       gu: "ગીતોની ગુંજ અને પગલાનો થનગનાટ, ચાલો બનાવીએ આ સંગીત સંધ્યા ને સૌથી યાદગાર રાત",
     },
     schedule: [
@@ -184,7 +184,7 @@ export const ceremonies: Record<CardCeremony["kind"], CardCeremony> = {
     ],
   },
 
-  // (card p.6) મંગલ પરિણય — Monday, Maha Sud Nom, 15-02-2027
+  // (card p.6) મંગલ પરિણય - Monday, Maha Sud Nom, 15-02-2027
   parinay: {
     kind: "parinay",
     title: { en: "Mangal Parinay", gu: "મંગલ પરિણય" },

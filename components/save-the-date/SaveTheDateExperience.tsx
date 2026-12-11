@@ -33,11 +33,11 @@ import {
  * Emoji built from raw code points at runtime instead of literal glyphs
  * in the source file. This is immune to file-encoding corruption
  * (Latin-1/Windows-1252 re-saves), bundler mis-transforms, and
- * copy-paste mangling — the only thing that could break this is the
+ * copy-paste mangling - the only thing that could break this is the
  * literal digits below, which are plain ASCII.
  */
 const SPARKLE = String.fromCodePoint(0x2728); // ✨
-const HEART = String.fromCodePoint(0x2665); // ♥ (single codepoint — no variation selector, which WhatsApp mishandles)
+const HEART = String.fromCodePoint(0x2665); // ♥ (single codepoint - no variation selector, which WhatsApp mishandles)
 const CALENDAR = String.fromCodePoint(0x1f4c5); // 📅
 const PIN = String.fromCodePoint(0x1f4cd); // 📍
 
@@ -1346,7 +1346,7 @@ export default function SaveTheDateExperience() {
 
       const details =
         encodeURIComponent(
-          "Save the Date — Nishita Thaker weds Mayur Gami. #NishMayKiShaadi",
+          "Save the Date: Nishita Thaker weds Mayur Gami. #NishMayKiShaadi",
         );
 
       const location =

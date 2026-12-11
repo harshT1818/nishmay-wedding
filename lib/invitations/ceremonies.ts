@@ -13,7 +13,7 @@ import type { CeremonyView, CountdownTarget } from "@/lib/invitations/ceremony-t
 import type { WeddingEvent } from "@/types/invitation";
 
 /*
- * DATA PRECEDENCE — one rule, applied field by field:
+ * DATA PRECEDENCE - one rule, applied field by field:
  *
  *   The events table wins whenever it has a value. The printed card fills
  *   the gaps, and supplies what the table cannot hold.
@@ -26,7 +26,7 @@ import type { WeddingEvent } from "@/types/invitation";
  *   maps link             DB `maps_url`, else a search for the venue
  *   dress code, notes     DB only
  *   title (EN/GU)         card (the DB `name` is an admin label)
- *   muhurats, tithi,      card only — tithi is hidden if the DB date no
+ *   muhurats, tithi,      card only - tithi is hidden if the DB date no
  *   Gujarati venue,       longer matches the printed date; Gujarati venue
  *   verse                 text is used only while the DB venue matches it
  *
@@ -41,7 +41,7 @@ const MONTHS_GU = ["જાન્યુઆરી", "ફેબ્રુઆરી",
 const DAYS_EN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const DAYS_GU = ["રવિવાર", "સોમવાર", "મંગળવાર", "બુધવાર", "ગુરુવાર", "શુક્રવાર", "શનિવાર"];
 
-/** A calendar date (already in IST) — weekday computed without any timezone. */
+/** A calendar date (already in IST) - weekday computed without any timezone. */
 export function formatDateL(iso: string): L {
   const [y, m, d] = iso.split("-").map(Number);
   const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
@@ -181,7 +181,7 @@ export function buildCeremonies(events: WeddingEvent[]): CeremonyView[] {
               end: endTime,
               location: [venueName.en, address?.en].filter(Boolean).join(", "),
               details: card
-                ? card.schedule.map((m) => `${formatMuhurat(m.time, "en")} — ${m.title.en}`).join("\n")
+                ? card.schedule.map((m) => `${formatMuhurat(m.time, "en")} - ${m.title.en}`).join("\n")
                 : (event.description ?? ""),
             })
           : undefined,

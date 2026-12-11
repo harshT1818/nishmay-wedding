@@ -106,14 +106,14 @@ export const ui = {
 export const invocation = {
   eyebrow: { en: "Shri Ganeshay Namah", gu: "॥ શ્રી ગણેશાય નમઃ ॥" }, // (card p.4–6)
   // (card p.7) Reproduced exactly as printed. Standard spellings would be
-  // "सूर्यकोटि" and "सर्वकार्येषु" — VERIFY which the family prefers.
+  // "सूर्यकोटि" and "सर्वकार्येषु" - VERIFY which the family prefers.
   shloka: [
     "वक्रतुण्ड महाकाय सुर्यकोटि समप्रभ ।",
     "निर्विघ्नं कुरु मे देव सर्व कार्येषु सर्वदा ॥",
   ],
   meaning: {
-    en: "O Lord of the curved trunk, mighty and radiant as a million suns — keep every obstacle away from all that we begin, always.",
-    gu: "હે વક્રતુંડ, મહાકાય, કરોડો સૂર્ય સમાન તેજસ્વી દેવ — અમારાં સર્વ શુભ કાર્યો સદાય નિર્વિઘ્ને પાર પાડજો.", // VERIFY
+    en: "O Lord of the curved trunk, mighty and radiant as a million suns, keep every obstacle away from all that we begin, always.",
+    gu: "હે વક્રતુંડ, મહાકાય, કરોડો સૂર્ય સમાન તેજસ્વી દેવ, અમારાં સર્વ શુભ કાર્યો સદાય નિર્વિઘ્ને પાર પાડજો.", // VERIFY
   },
 };
 
@@ -141,7 +141,7 @@ export const letter = {
     gu: "(અ.સૌ. નર્મદાબેન તથા શ્રી ધનજીભાઈ રામજીભાઈ ગામીના સુપુત્ર)",
   },
   fixedOn: {
-    en: "on Monday, 15 February 2027 — Maha Sud Nom, Samvat 2083.",
+    en: "on Monday, 15 February 2027, Maha Sud Nom, Samvat 2083.",
     gu: "સાથે સંવત ૨૦૮૩ ના મહા સુદ નોમને સોમવાર તા. ૧૫-૦૨-૨૦૨૭ ના શુભદિને નિર્ધાર્યા છે.",
   },
   request: {
@@ -149,7 +149,7 @@ export const letter = {
     gu: "આ શુભ પ્રસંગે પ્રભુતામાં પગલા ભરતા નવદંપતીને આશીર્વાદ આપવા પધારી શોભામાં અભિવૃદ્ધિ કરશોજી.",
   },
   verse: {
-    en: "Leaving her father's courtyard to light up her beloved's home — today two hands join to build a new life.", // VERIFY translation
+    en: "Leaving her father's courtyard to light up her beloved's home. Today two hands join to build a new life.", // VERIFY translation
     gu: "“પિતા ના આંગણેથી નીકળી પિયુ ના ઘર ને અજવાળવા, આજે બે હાથ જોડાય છે એક નવુ જીવન સજાવવા”",
   },
 };
@@ -235,13 +235,13 @@ export const saptapadi = {
   eyebrow: { en: "The seven steps", gu: "સાત પગલાં" },
   title: { en: "Saptapadi", gu: "સપ્તપદી" },
   intro: {
-    en: "Around the sacred fire, the couple take seven steps together — one promise with each.", // VERIFY
+    en: "Around the sacred fire, the couple take seven steps together, one promise with each.", // VERIFY
     gu: "પવિત્ર અગ્નિની સાક્ષીએ સાત પગલાં, અને દરેક પગલે એક વચન.", // VERIFY
   },
   hint: { en: "Scroll to walk the seven steps", gu: "સાત પગલાં ભરવા આગળ વધો" }, // VERIFY
   step: { en: "Step", gu: "પગલું" },
   // (card p.7) English vows verbatim. The card arranges them in a circle with no
-  // numbering, so this order is ours — VERIFY. Gujarati is our translation — VERIFY.
+  // numbering, so this order is ours - VERIFY. Gujarati is our translation - VERIFY.
   vows: [
     { en: "to nourish each other", gu: "એકબીજાનું પોષણ કરવા" },
     { en: "to grow together in strength", gu: "સાથે મળીને શક્તિમાં વધવા" },

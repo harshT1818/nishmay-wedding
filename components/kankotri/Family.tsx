@@ -65,7 +65,7 @@ export default function Family() {
             </h2>
           </div>
 
-          {/* Divya Ashish — remembered gently */}
+          {/* Divya Ashish - remembered gently */}
           <motion.div
             initial={reduce ? false : { opacity: 0 }}
             whileInView={{ opacity: 1 }}
