@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { isOpenLinkNote } from "@/lib/invitations/openLink";
 import { hashInvitationToken } from "@/lib/invitations/token";
 import type { Invitation, WeddingEvent } from "@/types/invitation";
 
@@ -110,6 +111,7 @@ export async function getInvitationByToken(
     .select(`
       id,
       display_name,
+      notes,
       is_active
     `)
     .eq("id", invitation.guest_id)
@@ -154,11 +156,16 @@ export async function getInvitationByToken(
   const eventIds =
     invitationEvents?.map((item) => item.event_id) ?? [];
 
+  // An open link's display_name is an admin-only label: never show it.
+  const isOpen = isOpenLinkNote(guest.notes);
+  const guestName = isOpen ? "" : guest.display_name;
+
   // Invitation with zero permitted events is valid.
   if (eventIds.length === 0) {
     return {
       id: invitation.id,
-      guestName: guest.display_name,
+      guestName,
+      isOpen,
       events: [],
     };
   }
@@ -256,7 +263,8 @@ export async function getInvitationByToken(
 
   return {
     id: invitation.id,
-    guestName: guest.display_name,
+    guestName,
+    isOpen,
     events: weddingEvents,
   };
 }

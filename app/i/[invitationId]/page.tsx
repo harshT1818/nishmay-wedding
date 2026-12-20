@@ -50,7 +50,8 @@ export default async function InvitationPage({ params }: InvitationPageProps) {
   }
 
   const { invitation, isDemo } = resolved;
-  const rsvpStatus = isDemo ? null : await getRSVPStatus(invitation.id);
+  const isOpen = invitation.isOpen === true;
+  const rsvpStatus = isDemo || isOpen ? null : await getRSVPStatus(invitation.id);
   const ceremonyViews = buildCeremonies(invitation.events);
 
   // Shared pages are public files; ceremony pages come from the guarded route.
@@ -66,7 +67,7 @@ export default async function InvitationPage({ params }: InvitationPageProps) {
     <div className={inviteFontVariables}>
       <WeddingExperienceProvider>
         <Gate guestName={invitation.guestName} />
-        <TopBar />
+        <TopBar showRsvp={!isOpen} />
 
         <main className="k-sans min-h-screen overflow-x-clip bg-night text-ivory">
           <CoverHero />
@@ -80,7 +81,8 @@ export default async function InvitationPage({ params }: InvitationPageProps) {
           <Celebrations items={ceremonyViews} />
           <Saptapadi />
           <Family />
-          <RSVPPanel token={invitationId} initialStatus={rsvpStatus} demo={isDemo} />
+          {/* An open link goes to many people; one shared reply would mean nothing. */}
+          {!isOpen && <RSVPPanel token={invitationId} initialStatus={rsvpStatus} demo={isDemo} />}
           <CardKeepsake pages={cardPages} />
         </main>
 

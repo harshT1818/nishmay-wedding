@@ -2,6 +2,7 @@ import "server-only";
 
 import { cardHintFor } from "@/lib/admin/cardHints";
 import { eventIssues, summariseIssues } from "@/lib/admin/eventChecks";
+import { isOpenLinkNote } from "@/lib/invitations/openLink";
 
 /**
  * Turns raw rows into what the dashboard shows. Pure: no I/O, so it is easy
@@ -9,7 +10,7 @@ import { eventIssues, summariseIssues } from "@/lib/admin/eventChecks";
  */
 
 export type DashboardInput = {
-  guests: { id: string; display_name: string; max_guests: number; is_active: boolean }[];
+  guests: { id: string; display_name: string; notes: string | null; is_active: boolean }[];
   invitations: { id: string; guest_id: string; status: string; created_at: string }[];
   rsvps: { invitation_id: string; status: string; submitted_at: string; updated_at: string | null }[];
   events: {
@@ -35,7 +36,6 @@ export type CeremonyStat = {
   attending: number;
   declined: number;
   waiting: number;
-  maxPeople: number;
 };
 
 export type AttentionItem = {
@@ -52,8 +52,6 @@ export type DashboardData = {
   declined: number;
   waiting: number;
   responseRate: number;
-  maxPeopleAttending: number;
-  seatsOffered: number;
   ceremonies: CeremonyStat[];
   attention: AttentionItem[];
   recent: { invitationId: string; guestName: string; status: string; at: string }[];
@@ -68,9 +66,10 @@ export function buildDashboard(input: DashboardInput): DashboardData {
   const guestById = new Map(input.guests.map((g) => [g.id, g]));
   const rsvpByInvitation = new Map(input.rsvps.map((r) => [r.invitation_id, r]));
 
-  const active = input.invitations.filter((i) => i.status === "active");
+  // Open links take no replies, so they stay out of every reply count.
+  const isOpen = (guestId: string) => isOpenLinkNote(guestById.get(guestId)?.notes);
+  const active = input.invitations.filter((i) => i.status === "active" && !isOpen(i.guest_id));
   const statusOf = (invitationId: string) => rsvpByInvitation.get(invitationId)?.status ?? null;
-  const seatsOf = (guestId: string) => guestById.get(guestId)?.max_guests ?? 0;
 
   const attendingInv = active.filter((i) => statusOf(i.id) === "attending");
   const declinedInv = active.filter((i) => statusOf(i.id) === "not_attending");
@@ -97,7 +96,6 @@ export function buildDashboard(input: DashboardInput): DashboardData {
         attending: yes.length,
         declined: no.length,
         waiting: invited.length - yes.length - no.length,
-        maxPeople: yes.reduce((sum, i) => sum + seatsOf(i.guest_id), 0),
       };
     });
 
@@ -111,7 +109,7 @@ export function buildDashboard(input: DashboardInput): DashboardData {
     attention.push({
       key: "waiting",
       tone: "wait",
-      title: `${plural(waiting, "household")} yet to reply`,
+      title: `${plural(waiting, "guest")} yet to reply`,
       detail: "Send a gentle reminder on WhatsApp.",
       href: "/admin/guests?status=waiting",
     });
@@ -186,8 +184,6 @@ export function buildDashboard(input: DashboardInput): DashboardData {
     declined: declinedInv.length,
     waiting,
     responseRate: active.length ? Math.round(((attendingInv.length + declinedInv.length) / active.length) * 100) : 0,
-    maxPeopleAttending: attendingInv.reduce((sum, i) => sum + seatsOf(i.guest_id), 0),
-    seatsOffered: active.reduce((sum, i) => sum + seatsOf(i.guest_id), 0),
     ceremonies,
     attention,
     recent,

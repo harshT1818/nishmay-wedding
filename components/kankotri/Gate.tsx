@@ -163,7 +163,7 @@ export default function Gate({ guestName }: { guestName: string }) {
               transition={{ delay: 0.35, duration: 0.9 }}
               className="k-display mt-4 max-w-[16ch] text-4xl leading-[1.05] italic text-balance sm:text-5xl"
             >
-              {guestName}
+              {guestName || <Tx v={ui.openGreeting} />}
             </motion.p>
 
             {/* The seal */}

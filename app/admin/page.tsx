@@ -15,7 +15,7 @@ export default async function AdminDashboardPage() {
   const supabase = createServerSupabaseClient();
 
   const [guestsResult, invitationsResult, rsvpsResult, eventsResult, linksResult] = await Promise.all([
-    supabase.from("guests").select("id, display_name, max_guests, is_active"),
+    supabase.from("guests").select("id, display_name, notes, is_active"),
     supabase.from("invitations").select("id, guest_id, status, created_at").order("created_at", { ascending: false }),
     supabase.from("rsvps").select("invitation_id, status, submitted_at, updated_at"),
     supabase

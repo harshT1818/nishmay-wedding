@@ -87,6 +87,8 @@ export const invitations: Record<string, Invitation> = {
   "demo-mehendi": demo("demo-mehendi", "Mehendi Guest", [events.mehendiDated]),
   "demo-undated": demo("demo-undated", "Close Family", [events.kankotri, events.mehendi]),
   "demo-none": demo("demo-none", "Well-wisher", []),
+  // An open link: no name, no RSVP.
+  "demo-open": { ...demo("demo-open", "", [events.sangeet, events.marriage]), isOpen: true },
   "demo-long-name": demo(
     "demo-long-name",
     "Shri Jagdishchandra Balkrishna Raval & Family",

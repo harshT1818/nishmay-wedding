@@ -6,6 +6,7 @@ import {
   Copy,
   Download,
   ExternalLink,
+  Globe,
   Link2Off,
   MoreHorizontal,
   Pencil,
@@ -15,6 +16,7 @@ import {
   Send,
   UserPlus,
   Users,
+  X,
 } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
@@ -31,7 +33,6 @@ import {
   InlineAlert,
   PageHeader,
   Panel,
-  Stepper,
   inputClass,
   useCopy,
   useOrigin,
@@ -58,15 +59,16 @@ type ManagedInvitation = {
 
 type ManagedGuest = {
   id: string;
+  /** The name on the invitation; for an open link, an admin-only label. */
   display_name: string;
-  household_name: string | null;
-  max_guests: number;
+  /** An open link: no name on it, anyone can be sent it, takes no replies. */
+  is_open: boolean;
   is_active: boolean;
   created_at: string;
   invitation: ManagedInvitation | null;
 };
 
-export type GuestFilter = "all" | "attending" | "declined" | "waiting" | "inactive" | "no-link";
+export type GuestFilter = "all" | "attending" | "declined" | "waiting" | "open" | "inactive" | "no-link";
 
 type GuestAdminProps = {
   guests: ManagedGuest[];
@@ -75,9 +77,11 @@ type GuestAdminProps = {
   openCreate?: boolean;
 };
 
+type CreateKind = "named" | "open";
+
 type DrawerState =
   | { mode: "create" }
-  | { mode: "created"; guestId: string }
+  | { mode: "created"; guestIds: string[] }
   | { mode: "edit"; guestId: string }
   | null;
 
@@ -87,6 +91,7 @@ function guestState(guest: ManagedGuest): Exclude<GuestFilter, "all"> {
   const inv = guest.invitation;
   if (!inv || !inv.url) return "no-link";
   if (inv.status !== "active") return "inactive";
+  if (guest.is_open) return "open";
   if (inv.rsvpStatus === "attending") return "attending";
   if (inv.rsvpStatus === "not_attending") return "declined";
   return "waiting";
@@ -99,8 +104,10 @@ const YELLOW_HEART = String.fromCodePoint(0x1f49b); // 💛
 const SPARKLES = String.fromCodePoint(0x2728); // ✨
 
 function whatsappHref(guest: ManagedGuest, origin: string) {
+  // An open link's name is only our label, so it never goes in the message.
+  const greeting = guest.is_open ? "Hi!" : `Hi ${guest.display_name}!`;
   const message =
-    `Hi ${guest.display_name}! ${YELLOW_HEART}\n\n` +
+    `${greeting} ${YELLOW_HEART}\n\n` +
     `We'd love for you to be a part of Nishita & Mayur's wedding celebrations.\n\n` +
     `We've made a little invitation for you ${SPARKLES}\n` +
     `${origin}${guest.invitation!.url!}\n\n` +
@@ -266,6 +273,115 @@ function CeremonyPicker({
 }
 
 /* ------------------------------------------------------------------ */
+/* Names: one row per invitation, all for the same ceremonies           */
+/* ------------------------------------------------------------------ */
+
+function NameList({
+  names,
+  onChange,
+  error,
+}: {
+  names: string[];
+  onChange: (names: string[]) => void;
+  error?: string | null;
+}) {
+  const listRef = useRef<HTMLOListElement | null>(null);
+  const focusRow = (index: number) =>
+    requestAnimationFrame(() => listRef.current?.querySelectorAll<HTMLInputElement>("input")[index]?.focus());
+
+  const setAt = (index: number, value: string) => onChange(names.map((n, i) => (i === index ? value : n)));
+
+  const addAfter = (index: number) => {
+    onChange([...names.slice(0, index + 1), "", ...names.slice(index + 1)]);
+    focusRow(index + 1);
+  };
+
+  const removeAt = (index: number) => {
+    onChange(names.filter((_, i) => i !== index));
+    focusRow(Math.max(0, index - 1));
+  };
+
+  // Pasting a list (one name per line, e.g. from a spreadsheet) fills one row per name.
+  const onPaste = (index: number, e: React.ClipboardEvent<HTMLInputElement>) => {
+    const lines = e.clipboardData
+      .getData("text")
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (lines.length < 2) return;
+    e.preventDefault();
+    const merged = [...names.slice(0, index), ...(names[index].trim() ? [names[index]] : []), ...lines, ...names.slice(index + 1)];
+    onChange(merged);
+    focusRow(index + lines.length - (names[index].trim() ? 0 : 1));
+  };
+
+  return (
+    <div>
+      <p id="names-label" className="text-sm font-medium text-adm-ink-2">
+        {names.length > 1 ? "Names on the invitations" : "Name on the invitation"}
+      </p>
+      <p id="names-hint" className="mt-0.5 text-[13px] leading-snug text-adm-faint">
+        This is how the gate greets them, e.g. “Shah Family” or “Riya &amp; Karan”. Each name gets its own private link. Press Enter for
+        the next name, or paste a list.
+      </p>
+      <ol ref={listRef} aria-labelledby="names-label" className="mt-2 space-y-2">
+        {names.map((name, index) => (
+          <li key={index} className="flex items-center gap-2">
+            <span aria-hidden data-num className="w-5 shrink-0 text-right text-[13px] text-adm-faint">
+              {index + 1}
+            </span>
+            <input
+              id={index === 0 ? "displayName" : undefined}
+              data-autofocus={index === 0 ? true : undefined}
+              value={name}
+              onChange={(e) => setAt(index, e.target.value)}
+              onPaste={(e) => onPaste(index, e)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addAfter(index);
+                } else if (e.key === "Backspace" && name === "" && names.length > 1) {
+                  e.preventDefault();
+                  removeAt(index);
+                }
+              }}
+              aria-label={`Guest ${index + 1} name`}
+              aria-invalid={!!error && !name.trim() && names.every((n) => !n.trim())}
+              aria-describedby={error ? "names-error" : "names-hint"}
+              autoComplete="off"
+              className="block min-h-11 min-w-0 flex-1 rounded-xl px-3.5 py-2.5 transition-colors"
+            />
+            {names.length > 1 && (
+              <button
+                type="button"
+                onClick={() => removeAt(index)}
+                aria-label={`Remove guest ${index + 1}${name.trim() ? `, ${name.trim()}` : ""}`}
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-adm-muted hover:bg-adm-subtle hover:text-adm-ink"
+              >
+                <X size={16} aria-hidden />
+              </button>
+            )}
+          </li>
+        ))}
+      </ol>
+      <button
+        type="button"
+        onClick={() => addAfter(names.length - 1)}
+        className="mt-2 ml-7 inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-adm-primary hover:bg-adm-primary-soft"
+      >
+        <Plus size={15} aria-hidden />
+        Add another guest
+      </button>
+      {error && (
+        <p id="names-error" className="mt-1.5 text-[13px] text-adm-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /* Main                                                                */
 /* ------------------------------------------------------------------ */
 
@@ -274,6 +390,7 @@ const FILTER_LABELS: Record<GuestFilter, string> = {
   attending: "Attending",
   declined: "Declined",
   waiting: "Awaiting reply",
+  open: "Open links",
   inactive: "Link off",
   "no-link": "No link",
 };
@@ -296,9 +413,9 @@ export default function GuestAdmin({ guests: initialGuests, events, initialFilte
   const [busyId, setBusyId] = useState<string | null>(null);
 
   // Create form
-  const [displayName, setDisplayName] = useState("");
-  const [householdName, setHouseholdName] = useState("");
-  const [maxGuests, setMaxGuests] = useState(2);
+  const [createKind, setCreateKind] = useState<CreateKind>("named");
+  const [names, setNames] = useState<string[]>([""]);
+  const [openLabel, setOpenLabel] = useState("");
   const [selectedEvents, setSelectedEvents] = useState<string[]>([]);
   const [formErrors, setFormErrors] = useState<{ name?: string; events?: string; form?: string }>({});
   const [creating, setCreating] = useState(false);
@@ -332,7 +449,7 @@ export default function GuestAdmin({ guests: initialGuests, events, initialFilte
   }, []);
 
   const counts = useMemo(() => {
-    const c: Record<GuestFilter, number> = { all: guests.length, attending: 0, declined: 0, waiting: 0, inactive: 0, "no-link": 0 };
+    const c: Record<GuestFilter, number> = { all: guests.length, attending: 0, declined: 0, waiting: 0, open: 0, inactive: 0, "no-link": 0 };
     for (const g of guests) c[guestState(g)] += 1;
     return c;
   }, [guests]);
@@ -342,30 +459,30 @@ export default function GuestAdmin({ guests: initialGuests, events, initialFilte
     const list = guests.filter((g) => {
       if (filter !== "all" && guestState(g) !== filter) return false;
       if (eventFilter !== "all" && !g.invitation?.eventIds.includes(eventFilter)) return false;
-      if (q && !`${g.display_name} ${g.household_name ?? ""}`.toLowerCase().includes(q)) return false;
+      if (q && !g.display_name.toLowerCase().includes(q)) return false;
       return true;
     });
     if (sort === "name") list.sort((a, b) => a.display_name.localeCompare(b.display_name));
     return list;
   }, [guests, filter, eventFilter, query, sort]);
 
-  const peopleInView = visible.reduce((sum, g) => sum + g.max_guests, 0);
-
   /* ---------------- actions ---------------- */
 
-  function openCreateDrawer() {
-    setDisplayName("");
-    setHouseholdName("");
-    setMaxGuests(2);
+  function openCreateDrawer(kind: CreateKind = "named") {
+    setCreateKind(kind);
+    setNames([""]);
+    setOpenLabel("");
     setSelectedEvents([]);
     setFormErrors({});
     setDrawer({ mode: "create" });
   }
 
-  async function createGuest(e?: React.FormEvent) {
+  const filledNames = names.map((n) => n.trim()).filter(Boolean);
+
+  async function createGuests(e?: React.FormEvent) {
     e?.preventDefault();
     const errors: typeof formErrors = {};
-    if (!displayName.trim()) errors.name = "Enter the name the invitation should greet.";
+    if (createKind === "named" && filledNames.length === 0) errors.name = "Enter the name the invitation should greet.";
     if (selectedEvents.length === 0) errors.events = "Choose at least one ceremony.";
     setFormErrors(errors);
     if (errors.name) document.getElementById("displayName")?.focus();
@@ -377,30 +494,31 @@ export default function GuestAdmin({ guests: initialGuests, events, initialFilte
       const response = await fetch("/api/admin/guests", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          displayName: displayName.trim(),
-          householdName: householdName.trim() || null,
-          maxGuests,
-          eventIds: selectedEvents,
-        }),
+        body: JSON.stringify(
+          createKind === "open"
+            ? { open: true, label: openLabel.trim() || null, eventIds: selectedEvents }
+            : { names: filledNames, eventIds: selectedEvents },
+        ),
       });
       const data = await readJson(response);
-      if (!response.ok) throw new Error(data.error ?? "Unable to create guest.");
+      if (!response.ok) throw new Error(data.error ?? "Unable to create the invitations.");
 
-      const created: ManagedGuest = {
-        ...data.guest,
+      const created: ManagedGuest[] = (
+        data.created as { guest: Omit<ManagedGuest, "invitation">; invitation: { invitationId: string; url: string } }[]
+      ).map(({ guest, invitation }) => ({
+        ...guest,
         invitation: {
-          id: data.invitation.invitationId,
+          id: invitation.invitationId,
           status: "active",
-          url: data.invitation.url,
-          eventIds: selectedEvents,
+          url: invitation.url,
+          eventIds: [...selectedEvents],
           rsvpStatus: null,
         },
-      };
-      setGuests((current) => [created, ...current]);
-      setDrawer({ mode: "created", guestId: created.id });
+      }));
+      setGuests((current) => [...created, ...current]);
+      setDrawer({ mode: "created", guestIds: created.map((g) => g.id) });
     } catch (err) {
-      setFormErrors({ form: err instanceof Error ? err.message : "Unable to create guest." });
+      setFormErrors({ form: err instanceof Error ? err.message : "Unable to create the invitations." });
     } finally {
       setCreating(false);
     }
@@ -484,13 +602,12 @@ export default function GuestAdmin({ guests: initialGuests, events, initialFilte
 
   function exportCsv() {
     const rows = [
-      ["Name", "Household", "Up to (people)", "Ceremonies", "Reply", "Invitation link"],
+      ["Name", "Type", "Ceremonies", "Reply", "Invitation link"],
       ...visible.map((g) => [
         g.display_name,
-        g.household_name ?? "",
-        String(g.max_guests),
+        g.is_open ? "Open link" : "Private",
         (g.invitation?.eventIds ?? []).map((id) => eventById.get(id)?.name).filter(Boolean).join("; "),
-        g.invitation ? rsvpMeta(g.invitation.rsvpStatus).label : "",
+        g.invitation && !g.is_open ? rsvpMeta(g.invitation.rsvpStatus).label : "",
         guestState(g) === "no-link" ? "None" : guestState(g) === "inactive" ? "Off" : "On",
       ]),
     ];
@@ -526,6 +643,7 @@ export default function GuestAdmin({ guests: initialGuests, events, initialFilte
     const state = guestState(guest);
     if (state === "no-link") return <Badge tone="warn">No link</Badge>;
     if (state === "inactive") return <Badge tone="neutral">Link off</Badge>;
+    if (state === "open") return <Badge tone="gold">Open link</Badge>;
     const meta = rsvpMeta(guest.invitation!.rsvpStatus);
     return (
       <Badge tone={meta.tone} dot>
@@ -562,7 +680,7 @@ export default function GuestAdmin({ guests: initialGuests, events, initialFilte
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#0f7d42] px-3 lg:min-h-9 text-[13px] font-medium text-white transition hover:bg-[#0b6535]"
-              aria-label={`Send ${guest.display_name}'s invitation on WhatsApp`}
+              aria-label={guest.is_open ? `Send the open link “${guest.display_name}” on WhatsApp` : `Send ${guest.display_name}'s invitation on WhatsApp`}
             >
               <Send size={14} aria-hidden />
               <span>WhatsApp</span>
@@ -570,7 +688,7 @@ export default function GuestAdmin({ guests: initialGuests, events, initialFilte
             <button
               type="button"
               onClick={() => copyLink(guest)}
-              aria-label={`Copy ${guest.display_name}'s invitation link`}
+              aria-label={guest.is_open ? `Copy the open link “${guest.display_name}”` : `Copy ${guest.display_name}'s invitation link`}
               title="Copy link"
               className="grid h-11 w-11 place-items-center rounded-lg border border-adm-line bg-white text-adm-ink-2 transition hover:border-adm-primary hover:text-adm-primary lg:h-9 lg:w-9"
             >
@@ -587,7 +705,12 @@ export default function GuestAdmin({ guests: initialGuests, events, initialFilte
     );
   };
 
-  const drawerGuest = drawer && drawer.mode !== "create" ? guests.find((g) => g.id === drawer.guestId) ?? null : null;
+  const drawerGuest = drawer?.mode === "edit" ? guests.find((g) => g.id === drawer.guestId) ?? null : null;
+  const createdGuests =
+    drawer?.mode === "created" ? drawer.guestIds.flatMap((id) => guests.filter((g) => g.id === id)) : [];
+  const createdOne = createdGuests.length === 1 ? createdGuests[0] : null;
+  const ceremonyNames = (guest: ManagedGuest) =>
+    (guest.invitation?.eventIds ?? []).map((id) => eventById.get(id)?.name).filter(Boolean).join(", ");
 
   /* ---------------- render ---------------- */
 
@@ -595,14 +718,17 @@ export default function GuestAdmin({ guests: initialGuests, events, initialFilte
     <>
       <PageHeader
         title="Guests"
-        description="Create invitations, share each household's private link and keep track of replies."
+        description="Create invitations, share each guest's private link and keep track of replies."
         actions={
           <>
             <Button onClick={exportCsv} icon={<Download size={16} aria-hidden />} disabled={visible.length === 0}>
               Export
             </Button>
-            <Button variant="primary" onClick={openCreateDrawer} icon={<UserPlus size={16} aria-hidden />}>
-              Add guest
+            <Button onClick={() => openCreateDrawer("open")} icon={<Globe size={16} aria-hidden />}>
+              Open link
+            </Button>
+            <Button variant="primary" onClick={() => openCreateDrawer("named")} icon={<UserPlus size={16} aria-hidden />}>
+              Add guests
             </Button>
           </>
         }
@@ -623,7 +749,7 @@ export default function GuestAdmin({ guests: initialGuests, events, initialFilte
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search by name or household"
+                placeholder="Search by name"
                 className="block min-h-11 w-full rounded-xl py-2.5 pl-10 pr-12"
               />
               <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-adm-line px-1.5 text-xs text-adm-faint md:block">
@@ -675,7 +801,7 @@ export default function GuestAdmin({ guests: initialGuests, events, initialFilte
 
         <p aria-live="polite" className="px-4 pt-3 text-[13px] text-adm-muted sm:px-6">
           Showing <span data-num className="font-semibold text-adm-ink">{visible.length}</span> of{" "}
-          <span data-num>{guests.length}</span> households · up to <span data-num>{peopleInView}</span> people
+          <span data-num>{guests.length}</span> invitations
         </p>
 
         {visible.length === 0 ? (
@@ -683,10 +809,10 @@ export default function GuestAdmin({ guests: initialGuests, events, initialFilte
             <EmptyState
               icon={<Users size={20} aria-hidden />}
               title="No guests yet"
-              body="Add the first household to create their private invitation link."
+              body="Add the first guests to create their private invitation links."
               action={
-                <Button variant="primary" onClick={openCreateDrawer} icon={<UserPlus size={16} aria-hidden />}>
-                  Add guest
+                <Button variant="primary" onClick={() => openCreateDrawer("named")} icon={<UserPlus size={16} aria-hidden />}>
+                  Add guests
                 </Button>
               }
             />
@@ -713,10 +839,9 @@ export default function GuestAdmin({ guests: initialGuests, events, initialFilte
             {/* Column headings (wide screens) */}
             <div
               aria-hidden
-              className="mt-3 hidden grid-cols-[minmax(0,1.6fr)_72px_minmax(0,2fr)_140px_196px] gap-4 border-y border-adm-line-soft bg-adm-subtle px-6 py-2.5 text-[13px] font-medium text-adm-muted lg:grid"
+              className="mt-3 hidden grid-cols-[minmax(0,1.6fr)_minmax(0,2fr)_140px_196px] gap-4 border-y border-adm-line-soft bg-adm-subtle px-6 py-2.5 text-[13px] font-medium text-adm-muted lg:grid"
             >
               <span>Guest</span>
-              <span className="text-right">Up to</span>
               <span>Ceremonies</span>
               <span>Status</span>
               <span className="text-right">Share</span>
@@ -725,24 +850,17 @@ export default function GuestAdmin({ guests: initialGuests, events, initialFilte
               {visible.map((guest) => (
                 <li
                   key={guest.id}
-                  className={`grid gap-x-4 gap-y-3 px-4 py-4 sm:px-6 lg:grid-cols-[minmax(0,1.6fr)_72px_minmax(0,2fr)_140px_196px] lg:items-center ${
+                  className={`grid gap-x-4 gap-y-3 px-4 py-4 sm:px-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,2fr)_140px_196px] lg:items-center ${
                     busyId === guest.id ? "opacity-60" : ""
                   }`}
                 >
                   <div className="flex min-w-0 items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="truncate font-semibold text-adm-ink">{guest.display_name}</p>
-                      {guest.household_name && guest.household_name !== guest.display_name && (
-                        <p className="truncate text-[13px] text-adm-muted">{guest.household_name}</p>
-                      )}
+                      {guest.is_open && <p className="truncate text-[13px] text-adm-muted">Anyone with the link · no name shown</p>}
                     </div>
                     <div className="lg:hidden">{statusBadge(guest)}</div>
                   </div>
-                  <p className="text-sm text-adm-ink-2 lg:text-right" data-num>
-                    <span className="text-adm-muted lg:sr-only">Up to </span>
-                    {guest.max_guests}
-                    <span className="text-adm-muted lg:sr-only"> {guest.max_guests === 1 ? "person" : "people"}</span>
-                  </p>
                   <div className="min-w-0">{ceremonyChips(guest)}</div>
                   <div className="hidden lg:block">{statusBadge(guest)}</div>
                   <div className="lg:justify-self-end">{rowActions(guest)}</div>
@@ -753,64 +871,95 @@ export default function GuestAdmin({ guests: initialGuests, events, initialFilte
         )}
       </Panel>
 
-      {/* ---------- Add guest ---------- */}
+      {/* ---------- Add guests / open link ---------- */}
       <Drawer
         open={drawer?.mode === "create"}
         onClose={() => setDrawer(null)}
-        title="Add guest"
-        description="Creates the household and their private invitation link."
+        title={createKind === "open" ? "Create an open link" : filledNames.length > 1 ? `Add ${filledNames.length} guests` : "Add guests"}
+        description={
+          createKind === "open"
+            ? "One invitation link anyone can be sent. It greets nobody by name and takes no replies."
+            : "Each name gets its own private invitation link, all for the same ceremonies."
+        }
         footer={
           <>
             <Button onClick={() => setDrawer(null)}>Cancel</Button>
             <Button type="submit" form="create-guest" variant="primary" loading={creating} icon={<Plus size={16} aria-hidden />}>
-              {creating ? "Creating…" : "Create invitation"}
+              {creating
+                ? "Creating…"
+                : createKind === "open"
+                  ? "Create open link"
+                  : filledNames.length > 1
+                    ? `Create ${filledNames.length} invitations`
+                    : "Create invitation"}
             </Button>
           </>
         }
       >
-        <form id="create-guest" onSubmit={createGuest} noValidate className="space-y-6">
+        <form id="create-guest" onSubmit={createGuests} noValidate className="space-y-6">
           {formErrors.form && <InlineAlert>{formErrors.form}</InlineAlert>}
-          <Field label="Name on the invitation" htmlFor="displayName" error={formErrors.name} hint="This is how the gate greets them, e.g. “Shah Family” or “Riya & Karan”.">
-            <input
-              id="displayName"
-              data-autofocus
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              aria-invalid={!!formErrors.name}
-              aria-describedby={formErrors.name ? "displayName-error" : "displayName-hint"}
-              autoComplete="off"
-              className={inputClass}
-            />
-          </Field>
-          <Field label="Household" htmlFor="householdName" optional hint="For your own reference; guests don't see it.">
-            <input
-              id="householdName"
-              value={householdName}
-              onChange={(e) => setHouseholdName(e.target.value)}
-              aria-describedby="householdName-hint"
-              autoComplete="off"
-              className={inputClass}
-            />
-          </Field>
-          <Field label="Up to how many people" htmlFor="maxGuests" hint="The most people this invitation covers.">
-            <div>
-              <Stepper id="maxGuests" value={maxGuests} onChange={setMaxGuests} label="people" />
-            </div>
-          </Field>
+          <div role="radiogroup" aria-label="Kind of invitation" className="grid grid-cols-2 gap-1 rounded-xl bg-adm-canvas p-1">
+            {(
+              [
+                { value: "named", label: "Named guests", icon: <UserPlus size={15} aria-hidden /> },
+                { value: "open", label: "Open link", icon: <Globe size={15} aria-hidden /> },
+              ] as const
+            ).map((o) => (
+              <button
+                key={o.value}
+                type="button"
+                role="radio"
+                aria-checked={createKind === o.value}
+                onClick={() => {
+                  setCreateKind(o.value);
+                  setFormErrors({});
+                }}
+                className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-lg text-sm font-medium transition ${
+                  createKind === o.value ? "bg-white text-adm-ink shadow-sm" : "text-adm-muted hover:text-adm-ink"
+                }`}
+              >
+                {o.icon}
+                {o.label}
+              </button>
+            ))}
+          </div>
+          {createKind === "named" ? (
+            <NameList names={names} onChange={setNames} error={formErrors.name} />
+          ) : (
+            <Field label="Label" htmlFor="openLabel" optional hint="Only you see this, to tell your open links apart, e.g. “Office friends” or “Sangeet only”.">
+              <input
+                id="openLabel"
+                data-autofocus
+                value={openLabel}
+                onChange={(e) => setOpenLabel(e.target.value)}
+                aria-describedby="openLabel-hint"
+                autoComplete="off"
+                className={inputClass}
+              />
+            </Field>
+          )}
           <CeremonyPicker events={events} value={selectedEvents} onChange={setSelectedEvents} error={formErrors.events} />
         </form>
       </Drawer>
 
       {/* ---------- Created: share straight away ---------- */}
       <Drawer
-        open={drawer?.mode === "created" && !!drawerGuest}
+        open={drawer?.mode === "created" && createdGuests.length > 0}
         onClose={() => setDrawer(null)}
-        title="Invitation ready"
-        description={drawerGuest ? `${drawerGuest.display_name}'s private link is live.` : undefined}
+        title={createdGuests.length > 1 ? `${createdGuests.length} invitations ready` : "Invitation ready"}
+        description={
+          createdOne
+            ? createdOne.is_open
+              ? "Your open link is live. Send it to anyone."
+              : `${createdOne.display_name}'s private link is live.`
+            : createdGuests.length > 1
+              ? `Each has its own private link, for ${createdGuests[0] ? ceremonyNames(createdGuests[0]) : "the same ceremonies"}.`
+              : undefined
+        }
         footer={
           <>
-            <Button onClick={openCreateDrawer} icon={<UserPlus size={16} aria-hidden />}>
-              Add another
+            <Button onClick={() => openCreateDrawer(createdOne?.is_open ? "open" : "named")} icon={<UserPlus size={16} aria-hidden />}>
+              Add more
             </Button>
             <Button variant="primary" onClick={() => setDrawer(null)} data-autofocus>
               Done
@@ -818,26 +967,31 @@ export default function GuestAdmin({ guests: initialGuests, events, initialFilte
           </>
         }
       >
-        {drawerGuest?.invitation?.url && (
+        {createdOne?.invitation?.url ? (
           <div className="space-y-6">
             <div className="flex items-start gap-3 rounded-xl bg-adm-ok-soft px-4 py-3.5 text-adm-ok">
               <CheckCircle2 size={20} aria-hidden className="mt-0.5 shrink-0" />
-              <p className="text-sm">
-                Up to {drawerGuest.max_guests} {drawerGuest.max_guests === 1 ? "person" : "people"}, invited to{" "}
-                {drawerGuest.invitation.eventIds.map((id) => eventById.get(id)?.name).filter(Boolean).join(", ")}.
-              </p>
+              <p className="text-sm">Invited to {ceremonyNames(createdOne)}.</p>
             </div>
-            <Field label="Private link" htmlFor="created-link" hint="Anyone with this link can open the invitation and reply, so share it only with this household.">
+            <Field
+              label={createdOne.is_open ? "Open link" : "Private link"}
+              htmlFor="created-link"
+              hint={
+                createdOne.is_open
+                  ? "Anyone with this link can open the invitation. It shows no name and has no RSVP."
+                  : "Anyone with this link can open the invitation and reply, so share it only with this guest."
+              }
+            >
               <div className="mt-1.5 flex gap-2">
-                <input id="created-link" readOnly value={`${origin}${drawerGuest.invitation.url}`} onFocus={(e) => e.currentTarget.select()} className="block min-h-11 min-w-0 flex-1 rounded-xl px-3.5 text-[15px]" />
-                <Button onClick={() => copyLink(drawerGuest)} icon={<Copy size={16} aria-hidden />}>
+                <input id="created-link" readOnly value={`${origin}${createdOne.invitation.url}`} onFocus={(e) => e.currentTarget.select()} className="block min-h-11 min-w-0 flex-1 rounded-xl px-3.5 text-[15px]" />
+                <Button onClick={() => copyLink(createdOne)} icon={<Copy size={16} aria-hidden />}>
                   Copy
                 </Button>
               </div>
             </Field>
             <div className="flex flex-wrap gap-2">
               <a
-                href={whatsappHref(drawerGuest, origin)}
+                href={whatsappHref(createdOne, origin)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#0f7d42] px-4 text-sm font-medium text-white transition hover:bg-[#0b6535]"
@@ -845,11 +999,20 @@ export default function GuestAdmin({ guests: initialGuests, events, initialFilte
                 <Send size={16} aria-hidden />
                 Send on WhatsApp
               </a>
-              <ButtonLink href={drawerGuest.invitation.url} external icon={<ExternalLink size={16} aria-hidden />}>
+              <ButtonLink href={createdOne.invitation.url} external icon={<ExternalLink size={16} aria-hidden />}>
                 Preview
               </ButtonLink>
             </div>
           </div>
+        ) : (
+          <ul className="divide-y divide-adm-line-soft rounded-xl border border-adm-line">
+            {createdGuests.map((guest) => (
+              <li key={guest.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                <p className="min-w-0 truncate font-medium text-adm-ink">{guest.display_name}</p>
+                {rowActions(guest)}
+              </li>
+            ))}
+          </ul>
         )}
       </Drawer>
 

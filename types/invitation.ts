@@ -23,6 +23,9 @@ export type WeddingEvent = {
 
 export type Invitation = {
   id: string;
+  /** Empty for an open link, which greets nobody by name. */
   guestName: string;
+  /** An open link anyone can be sent: no name on it and no RSVP. */
+  isOpen?: boolean;
   events: WeddingEvent[];
 };

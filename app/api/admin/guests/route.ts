@@ -1,148 +1,125 @@
-import { getAdminUser } from "@/lib/auth/getAdminUser";
-
 import { NextRequest, NextResponse } from "next/server";
 
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getAdminUser } from "@/lib/auth/getAdminUser";
 import { createInvitation } from "@/lib/invitations/createInvitation";
+import { OPEN_LINK_NOTE } from "@/lib/invitations/openLink";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
 
-type CreateGuestBody = {
-  displayName?: string;
-  householdName?: string | null;
-  maxGuests?: number;
-  eventIds?: string[];
+/**
+ * Creates invitations, all for the same ceremonies:
+ *  - { names: ["Riya & Karan", "Shah Family"], eventIds } → one private link per name
+ *  - { open: true, label?: "Office friends", eventIds }   → one open link, no name on it
+ */
+type CreateGuestsBody = {
+  names?: unknown;
+  open?: boolean;
+  label?: string | null;
+  eventIds?: unknown;
 };
 
-export async function POST(request: NextRequest) {
- const admin = await getAdminUser();
+const MAX_NAMES = 100;
 
-if (!admin) {
-  return NextResponse.json(
-    {
-      error: "Unauthorized.",
-    },
-    {
-      status: 401,
-    },
-  );
-}
+export async function POST(request: NextRequest) {
+  const admin = await getAdminUser();
+
+  if (!admin) {
+    return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+  }
 
   try {
-    const body = (await request.json()) as CreateGuestBody;
-
-    const displayName = body.displayName?.trim();
-    const householdName =
-      body.householdName?.trim() || null;
-
-    const maxGuests = Math.max(
-      1,
-      Math.floor(body.maxGuests ?? 1),
-    );
+    const body = (await request.json()) as CreateGuestsBody;
+    const open = body.open === true;
 
     const eventIds = Array.isArray(body.eventIds)
-      ? [...new Set(body.eventIds)]
+      ? [...new Set(body.eventIds.filter((id): id is string => typeof id === "string"))]
       : [];
 
-    if (!displayName) {
-      return NextResponse.json(
-        { error: "Guest name is required." },
-        { status: 400 },
-      );
+    let names: string[];
+    if (open) {
+      const label = typeof body.label === "string" ? body.label.trim() : "";
+      names = [label || "Open link"];
+    } else {
+      names = Array.isArray(body.names)
+        ? body.names.filter((n): n is string => typeof n === "string").map((n) => n.trim()).filter(Boolean)
+        : [];
+
+      if (names.length === 0) {
+        return NextResponse.json({ error: "Enter at least one guest name." }, { status: 400 });
+      }
+      if (names.length > MAX_NAMES) {
+        return NextResponse.json({ error: `Add at most ${MAX_NAMES} guests at a time.` }, { status: 400 });
+      }
     }
 
     if (eventIds.length === 0) {
-      return NextResponse.json(
-        { error: "Select at least one event." },
-        { status: 400 },
-      );
+      return NextResponse.json({ error: "Select at least one event." }, { status: 400 });
     }
 
     const supabase = createServerSupabaseClient();
 
-    const { data: validEvents, error: eventError } =
-      await supabase
-        .from("events")
-        .select("id")
-        .in("id", eventIds)
-        .eq("is_active", true);
+    const { data: validEvents, error: eventError } = await supabase
+      .from("events")
+      .select("id")
+      .in("id", eventIds)
+      .eq("is_active", true);
 
     if (eventError) {
       throw new Error(eventError.message);
     }
 
     if ((validEvents?.length ?? 0) !== eventIds.length) {
-      return NextResponse.json(
-        {
-          error:
-            "One or more selected events are invalid.",
-        },
-        { status: 400 },
-      );
+      return NextResponse.json({ error: "One or more selected events are invalid." }, { status: 400 });
     }
 
-    const { data: guest, error: guestError } =
-      await supabase
-        .from("guests")
-        .insert({
-          display_name: displayName,
-          household_name: householdName,
-          max_guests: maxGuests,
+    const { data: guests, error: guestError } = await supabase
+      .from("guests")
+      .insert(
+        names.map((name) => ({
+          display_name: name,
+          notes: open ? OPEN_LINK_NOTE : null,
           is_active: true,
-        })
-        .select(`
-          id,
-          display_name,
-          household_name,
-          max_guests,
-          is_active,
-          created_at
-        `)
-        .single();
+        })),
+      )
+      .select("id, display_name, is_active, created_at");
 
     if (guestError) {
       throw new Error(guestError.message);
     }
 
-    try {
-      const invitation =
-        await createInvitation({
-          guestId: guest.id,
-          eventIds,
-        });
+    // INSERT … RETURNING gives rows back in the order the names were typed.
+    const ordered = guests;
 
-      return NextResponse.json(
-        {
-          guest,
+    const created: {
+      guest: (typeof guests)[number] & { is_open: boolean };
+      invitation: { guestId: string; invitationId: string; url: string };
+    }[] = [];
+
+    try {
+      for (const guest of ordered) {
+        const invitation = await createInvitation({ guestId: guest.id, eventIds });
+        created.push({
+          guest: { ...guest, is_open: open },
           invitation: {
             guestId: guest.id,
-            invitationId:
-              invitation.invitationId,
-            token: invitation.token,
+            invitationId: invitation.invitationId,
             url: `/i/${invitation.token}`,
           },
-        },
-        { status: 201 },
-      );
+        });
+      }
     } catch (invitationError) {
-      await supabase
-        .from("guests")
-        .delete()
-        .eq("id", guest.id);
-
+      // All or nothing: drop the guests (and any invitations already made).
+      const ids = ordered.map((g) => g.id);
+      await supabase.from("invitations").delete().in("guest_id", ids);
+      await supabase.from("guests").delete().in("id", ids);
       throw invitationError;
     }
+
+    return NextResponse.json({ created }, { status: 201 });
   } catch (error) {
-    console.error(
-      "Create guest failed:",
-      error,
-    );
+    console.error("Create guests failed:", error);
 
     return NextResponse.json(
-      {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Unable to create guest.",
-      },
+      { error: error instanceof Error ? error.message : "Unable to create guests." },
       { status: 500 },
     );
   }

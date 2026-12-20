@@ -20,8 +20,6 @@ export async function POST() {
     .from("guests")
     .insert({
       display_name: "Random Demo Guest",
-      household_name: "Random Demo Guest",
-      max_guests: 2,
     })
     .select("id")
     .single();

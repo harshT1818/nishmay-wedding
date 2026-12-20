@@ -67,6 +67,8 @@ export const couple = {
 export const ui = {
   openInvite: { en: "Open the invitation", gu: "નિમંત્રણ ખોલો" }, // VERIFY
   soundHint: { en: "Plays soft music", gu: "હળવું સંગીત વાગશે" }, // VERIFY
+  /** Shown instead of a name on an open link, which isn't addressed to anyone. */
+  openGreeting: { en: "You & your family", gu: "આપ સહપરિવાર" }, // VERIFY
   familyInvites: {
     en: "The Thaker family invites",
     gu: "ઠાકર પરિવાર તરફથી સ્નેહભર્યું નિમંત્રણ", // VERIFY
@@ -121,6 +123,8 @@ export const invocation = {
 export const letter = {
   eyebrow: { en: "Mangal Parinay", gu: "મંગલ પરિણય" },
   dear: { en: "Dear", gu: "સ્નેહી શ્રી," },
+  /** The name line on an open link, which isn't addressed to anyone. */
+  openName: { en: "Family & Friends", gu: "સ્નેહીજનો" }, // VERIFY
   grace: {
     en: "By the boundless grace of Shri Shamaliya Bhagwan and Shri Ohoj Mataji,",
     gu: "સહર્ષ જણાવવાનું કે દેવગદાધર શ્રી શામળિયા ભગવાન તથા શ્રી ઓહોજ માતાજીની અસીમ કૃપાથી",

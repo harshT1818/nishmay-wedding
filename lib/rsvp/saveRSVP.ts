@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { isOpenLinkNote } from "@/lib/invitations/openLink";
 import { hashInvitationToken } from "@/lib/invitations/token";
 
 export type RSVPStatus =
@@ -20,7 +21,7 @@ export async function saveRSVP(
     error: invitationError,
   } = await supabase
     .from("invitations")
-    .select("id, status, expires_at")
+    .select("id, guest_id, status, expires_at")
     .eq("token_hash", tokenHash)
     .maybeSingle();
 
@@ -41,6 +42,21 @@ export async function saveRSVP(
     new Date(invitation.expires_at).getTime() < Date.now()
   ) {
     throw new Error("Invitation has expired.");
+  }
+
+  // An open link is shared by many people, so one reply can't stand for them.
+  const { data: guest, error: guestError } = await supabase
+    .from("guests")
+    .select("notes")
+    .eq("id", invitation.guest_id)
+    .maybeSingle();
+
+  if (guestError) {
+    throw new Error(guestError.message);
+  }
+
+  if (isOpenLinkNote(guest?.notes)) {
+    throw new Error("Replies aren't taken on this invitation.");
   }
 
   const { error: rsvpError } = await supabase

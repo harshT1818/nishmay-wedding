@@ -77,7 +77,7 @@ const SECTIONS = [
   { id: "kankotri", label: ui.nav.kankotri },
 ];
 
-export default function TopBar() {
+export default function TopBar({ showRsvp = true }: { showRsvp?: boolean }) {
   const { opened } = useWeddingExperience();
   const reduce = useReduceMotion();
   const { scrollY, scrollYProgress } = useScroll();
@@ -168,12 +168,14 @@ export default function TopBar() {
               <div className="ml-auto flex items-center gap-2 md:ml-0">
                 <LangToggle />
                 <MusicButton />
+                {showRsvp && (
                 <a
                   href="#rsvp"
                   className="k-focus k-caps h-10 items-center rounded-full bg-gold px-4 sm:px-5 text-[11px] font-semibold tracking-[0.18em] text-night transition hover:bg-gold-bright inline-flex"
                 >
                   <Tx v={ui.nav.rsvp} />
                 </a>
+                )}
               </div>
             </div>
             <motion.div

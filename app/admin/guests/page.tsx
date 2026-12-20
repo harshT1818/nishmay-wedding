@@ -4,9 +4,10 @@ import GuestAdmin, { type GuestFilter } from "@/components/admin/GuestAdmin";
 
 import { getAdminUser } from "@/lib/auth/getAdminUser";
 import { decryptInvitationToken } from "@/lib/invitations/encryption";
+import { isOpenLinkNote } from "@/lib/invitations/openLink";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
-const FILTERS: GuestFilter[] = ["all", "attending", "declined", "waiting", "inactive", "no-link"];
+const FILTERS: GuestFilter[] = ["all", "attending", "declined", "waiting", "open", "inactive", "no-link"];
 
 export default async function GuestsAdminPage({
   searchParams,
@@ -27,8 +28,7 @@ export default async function GuestsAdminPage({
       .select(`
         id,
         display_name,
-        household_name,
-        max_guests,
+        notes,
         is_active,
         created_at
       `)
@@ -154,7 +154,8 @@ export default async function GuestsAdminPage({
   }
 
   const managedGuests = (guests ?? []).map(
-    (guest) => {
+    ({ notes, ...rest }) => {
+      const guest = { ...rest, is_open: isOpenLinkNote(notes) };
       const invitation =
         invitationByGuest.get(guest.id);
 

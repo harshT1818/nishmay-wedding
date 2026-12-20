@@ -92,7 +92,7 @@ export default function Letter({ guestName }: { guestName: string }) {
             }}
             transition={{ duration: 1.8, ease: [0.45, 0, 0.2, 1], delay: 0.2 }}
           >
-            {guestName}
+            {guestName || <Tx v={letter.openName} />}
           </motion.p>
           <motion.div
             aria-hidden

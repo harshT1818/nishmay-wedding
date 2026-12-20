@@ -68,7 +68,7 @@ export default function Dashboard({ data }: { data: DashboardData }) {
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] xl:items-start">
         {/* Replies at a glance */}
-        <Panel title="Replies" description="Every active invitation, one household each.">
+        <Panel title="Replies" description="Every active invitation that takes a reply.">
           <div className="px-5 pb-6 pt-5 sm:px-6">
             <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
               <p className="flex items-baseline gap-2">
@@ -85,7 +85,7 @@ export default function Dashboard({ data }: { data: DashboardData }) {
                 <span className="font-semibold text-adm-ink" data-num>
                   {data.households}
                 </span>{" "}
-                households have answered
+                guests have answered
               </p>
             </div>
 
@@ -115,32 +115,6 @@ export default function Dashboard({ data }: { data: DashboardData }) {
               </ul>
             </div>
 
-            <div className="mt-5 grid gap-3 border-t border-adm-line-soft pt-5 sm:grid-cols-2">
-              <div className="flex items-start gap-3">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-adm-primary-soft text-adm-primary">
-                  <Users size={18} aria-hidden />
-                </span>
-                <div>
-                  <p className="text-[13px] text-adm-muted">Attending, at most</p>
-                  <p className="text-xl font-semibold text-adm-ink" data-num>
-                    {data.maxPeopleAttending} people
-                  </p>
-                  <p className="mt-0.5 text-[12.5px] text-adm-faint">If each attending household brings everyone invited</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-3">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-adm-canvas text-adm-muted">
-                  <Inbox size={18} aria-hidden />
-                </span>
-                <div>
-                  <p className="text-[13px] text-adm-muted">Places offered</p>
-                  <p className="text-xl font-semibold text-adm-ink" data-num>
-                    {data.seatsOffered} people
-                  </p>
-                  <p className="mt-0.5 text-[12.5px] text-adm-faint">Across all active invitations</p>
-                </div>
-              </div>
-            </div>
           </div>
         </Panel>
 
@@ -176,7 +150,7 @@ export default function Dashboard({ data }: { data: DashboardData }) {
       <Panel
         className="mt-5"
         title="By ceremony"
-        description="For caterers and seating: households invited to each ceremony and how they've answered."
+        description="For caterers and seating: guests invited to each ceremony and how they've answered."
         actions={
           <ButtonLink href="/admin/events" size="sm">
             Edit ceremonies
@@ -193,8 +167,8 @@ export default function Dashboard({ data }: { data: DashboardData }) {
               <li key={c.id} className="px-5 py-4">
                 <div className="flex items-baseline justify-between gap-3">
                   <p className="min-w-0 font-medium text-adm-ink">{c.name}</p>
-                  <p className="shrink-0 text-sm font-semibold text-adm-ink" data-num>
-                    up to {c.maxPeople}
+                  <p className="shrink-0 text-sm font-semibold text-adm-ok" data-num>
+                    {c.attending} attending
                   </p>
                 </div>
                 <p className="text-[13px] text-adm-faint">{formatEventDate(c.date) ?? "Date to be set"}</p>
@@ -217,8 +191,7 @@ export default function Dashboard({ data }: { data: DashboardData }) {
                   <th scope="col" className="px-3 py-3 text-right font-medium">Attending</th>
                   <th scope="col" className="px-3 py-3 text-right font-medium">Declined</th>
                   <th scope="col" className="px-3 py-3 text-right font-medium">Awaiting</th>
-                  <th scope="col" className="px-3 py-3 font-medium">Replies</th>
-                  <th scope="col" className="px-6 py-3 text-right font-medium">Up to</th>
+                  <th scope="col" className="px-3 py-3 pr-6 font-medium">Replies</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-adm-line-soft border-t border-adm-line-soft">
@@ -232,11 +205,8 @@ export default function Dashboard({ data }: { data: DashboardData }) {
                     <td className="px-3 py-3.5 text-right font-medium text-adm-ok" data-num>{c.attending}</td>
                     <td className="px-3 py-3.5 text-right text-adm-sindoor" data-num>{c.declined}</td>
                     <td className="px-3 py-3.5 text-right text-adm-wait" data-num>{c.waiting}</td>
-                    <td className="w-[22%] px-3 py-3.5">
+                    <td className="w-[28%] px-3 py-3.5 pr-6">
                       <SplitBar yes={c.attending} no={c.declined} wait={c.waiting} label={c.name} />
-                    </td>
-                    <td className="whitespace-nowrap px-6 py-3.5 text-right font-semibold text-adm-ink" data-num>
-                      {c.maxPeople} people
                     </td>
                   </tr>
                 ))}
