@@ -47,6 +47,7 @@ export default function Letter({ guestName }: { guestName: string }) {
     >
       <motion.div aria-hidden className="absolute inset-[-5%] -z-10" style={{ y: bgY }}>
         <Image
+          draggable={false}
           src="/kankotri/palace-stage.jpg"
           alt=""
           fill

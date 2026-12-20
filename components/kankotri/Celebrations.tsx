@@ -207,6 +207,7 @@ function Ceremony({ c, index }: { c: CeremonyView; index: number }) {
                   transition={{ duration: 1.8, ease: [0.16, 1, 0.3, 1] }}
                 >
                   <Image
+                    draggable={false}
                     src={c.theme.art}
                     alt=""
                     fill

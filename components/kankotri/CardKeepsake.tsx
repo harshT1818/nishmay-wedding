@@ -135,6 +135,7 @@ function Lightbox({
           >
             <div className="relative h-full w-full">
               <Image
+                draggable={false}
                 src={srcOf(page)}
                 unoptimized={isPrivate(srcOf(page))}
                 alt={`Kankotri page: ${keepsake.pages[page].en}`}

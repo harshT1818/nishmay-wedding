@@ -110,6 +110,7 @@ export default function RSVPPanel({
         {/* Card stock: the Saptapadi page's palace wash, framed in gold */}
         <div className="relative overflow-hidden rounded-[3px] border-2 border-gold-deep/70">
           <Image
+            draggable={false}
             src="/kankotri/stationery-7.jpg"
             alt=""
             fill

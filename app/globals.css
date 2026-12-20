@@ -63,6 +63,42 @@ button {
   cursor: pointer;
 }
 
+/* Artwork is decoration, not something to drag around or long-press-save */
+img {
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+
+/* Keep lines even: no single word stranded on the last line.
+   Headings and centred copy are balanced; running text avoids orphans. */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+blockquote,
+figcaption,
+.text-center,
+.text-center :where(p, li) {
+  text-wrap: balance;
+}
+
+p,
+li,
+dd {
+  text-wrap: pretty;
+}
+
+/* Browsers without "pretty" (Firefox) still avoid orphans via balance */
+@supports not (text-wrap: pretty) {
+  p,
+  li,
+  dd {
+    text-wrap: balance;
+  }
+}
+
 .font-display {
   font-family: Georgia, "Times New Roman", serif;
 }

@@ -174,6 +174,7 @@ export default function CoverHero() {
           transition={{ duration: 2.6, ease: [0.16, 1, 0.3, 1] }}
         >
           <Image
+            draggable={false}
             src="/kankotri/cover-blank.jpg"
             alt="A palace courtyard with cusped arches, peacocks and two caparisoned elephants, from the wedding card"
             fill

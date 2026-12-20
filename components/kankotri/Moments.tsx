@@ -53,6 +53,7 @@ export default function Moments() {
                   transition={{ duration: 0.8 }}
                 >
                   <Image
+                    draggable={false}
                     src={p.src}
                     alt={p.alt}
                     fill

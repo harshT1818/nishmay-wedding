@@ -74,6 +74,7 @@ export default function Finale() {
         <div className="relative mx-auto mt-10 flex max-w-3xl items-end justify-between">
           <motion.div style={{ x: leftX, y: bob }} className="relative w-[42%] max-w-[300px]">
             <Image
+              draggable={false}
               src="/kankotri/elephant.png"
               alt=""
               width={608}
@@ -84,6 +85,7 @@ export default function Finale() {
           </motion.div>
           <motion.div style={{ x: rightX, y: bob }} className="relative w-[42%] max-w-[300px]">
             <Image
+              draggable={false}
               src="/kankotri/elephant.png"
               alt=""
               width={608}
