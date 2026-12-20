@@ -107,7 +107,7 @@ export const ceremonies: Record<CardCeremony["kind"], CardCeremony> = {
         title: { en: "Mameru", gu: "મામેરું" },
         note: {
           // The card lists the Raval family under Mameru; we don't restate the relationship.
-          en: "The Raval family bring the mameru: gifts and blessings for the bride.", // VERIFY
+          en: "The Raval family bring the mameru: gifts and blessings.", // VERIFY
           gu: "રાવલ પરિવાર તરફથી રૂડું મામેરું શોભાવશે.", // (card p.4, adapted)
         },
         icon: "namaste",

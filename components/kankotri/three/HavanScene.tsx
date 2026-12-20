@@ -9,8 +9,9 @@ import Fire from "@/components/kankotri/three/Fire";
 
 /*
  * Saptapadi in 3D: a stepped havan kund with a living fire, and seven
- * footprints on a circle around it. Scrolling walks the camera from one
- * footprint to the next. Everything is drawn in code: no model files.
+ * kumkum footprints on a circle around it. Scrolling walks the camera from one
+ * footprint to the next. No model files: the kund and fire are built in code,
+ * and the two footprints are painted by scripts/paint-footprints.mjs.
  */
 
 const STEPS = 7;
@@ -38,39 +39,62 @@ const stepAt = (p: number) => ((p - 0.06) / 0.88) * STEPS - 0.5;
 const intensityAt = (p: number) => 0.25 + 0.75 * THREE.MathUtils.clamp((stepAt(p) + 1) / STEPS, 0, 1);
 
 /* ------------------------------------------------------------------ */
-/* Textures drawn on a canvas                                          */
+/* Kumkum footprints                                                   */
 /* ------------------------------------------------------------------ */
 
-/** The card's footprint line-art, recoloured to white so a material colour can tint it. */
-function useFootprintTexture() {
-  const [tex, setTex] = useState<THREE.Texture | null>(null);
+// Painted by scripts/paint-footprints.mjs in greys, so the material colour
+// can make each print kumkum red once its step is taken, or a pale guide before.
+const PRINT_PX = 300; // image pixels per foot length
+const PRINT_W = 144;
+const PRINT_H = 336;
+const PRINT_LEN = 1.2; // world units, heel to toe
+
+/** A soft warm pool of light for the step being taken. */
+function paintGlow() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 128;
+  const g = canvas.getContext("2d");
+  if (g) {
+    const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grad.addColorStop(0, "rgba(255,255,255,1)");
+    grad.addColorStop(0.35, "rgba(255,255,255,0.45)");
+    grad.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+  }
+  return canvas;
+}
+
+type PrintArt = { right: THREE.Texture; left: THREE.Texture; glow: THREE.Texture };
+
+function usePrintArt() {
+  const [art, setArt] = useState<PrintArt | null>(null);
   useEffect(() => {
     let alive = true;
-    let made: THREE.Texture | null = null;
-    const img = new Image();
-    img.onload = () => {
-      if (!alive) return;
-      const c = document.createElement("canvas");
-      c.width = img.naturalWidth;
-      c.height = img.naturalHeight;
-      const g = c.getContext("2d");
-      if (!g) return;
-      g.drawImage(img, 0, 0);
-      g.globalCompositeOperation = "source-in";
-      g.fillStyle = "#fff";
-      g.fillRect(0, 0, c.width, c.height);
-      made = new THREE.CanvasTexture(c);
-      made.colorSpace = THREE.SRGBColorSpace;
-      made.anisotropy = 4;
-      setTex(made);
-    };
-    img.src = "/kankotri/icons/footprint.png";
+    const glow = new THREE.CanvasTexture(paintGlow());
+    glow.colorSpace = THREE.SRGBColorSpace;
+    const made: THREE.Texture[] = [glow];
+    const loader = new THREE.TextureLoader();
+    const load = (url: string) =>
+      loader.loadAsync(url).then((t) => {
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = 8;
+        if (alive) made.push(t);
+        else t.dispose();
+        return t;
+      });
+    Promise.all([load("/kankotri/three/footprint-right.png"), load("/kankotri/three/footprint-left.png")])
+      .then(([right, left]) => {
+        if (alive) setArt({ right, left, glow });
+      })
+      // Without prints the walk still reads: the path and step dots remain.
+      .catch(() => {});
     return () => {
       alive = false;
-      made?.dispose();
+      made.forEach((t) => t.dispose());
     };
   }, []);
-  return tex;
+  return art;
 }
 
 /* ------------------------------------------------------------------ */
@@ -197,54 +221,111 @@ function Path({ active }: { active: number }) {
   );
 }
 
-function Footprints({ active }: { active: number }) {
-  const tex = useFootprintTexture();
-  const refs = useRef<(THREE.Mesh | null)[]>([]);
-  const geo = useMemo(() => {
-    const g = new THREE.PlaneGeometry(0.62, 0.62 * (156 / 112));
-    g.rotateX(-Math.PI / 2);
-    return g;
-  }, []);
-  useEffect(() => () => geo.dispose(), [geo]);
+// Right foot first, then alternating, each a little off the line and
+// turned slightly outward, the way people walk.
+const TURN = [0.03, -0.04, 0.02, -0.02, 0.05, -0.03, 0.01];
+const PRINTS = Array.from({ length: STEPS }, (_, i) => {
+  const theta = angleOf(i);
+  const right = i % 2 === 0;
+  const p = onFloor(theta, PATH_R + (right ? 0.15 : -0.15));
+  return { right, x: p.x, z: p.z, turn: theta + (right ? -0.1 : 0.1) + TURN[i] };
+});
 
-  useFrame(({ clock }) => {
-    refs.current.forEach((m, i) => {
+// Kumkum once a step is taken, a pale guide before.
+const KUMKUM = new THREE.Color("#d8243c");
+const KUMKUM_GLOW = new THREE.Color("#c41d35");
+const CURRENT_GLOW = new THREE.Color("#ff5a36");
+const GHOST = new THREE.Color("#f3e6cf");
+
+function Footprints({ active }: { active: number }) {
+  const art = usePrintArt();
+  const prints = useRef<(THREE.Mesh | null)[]>([]);
+  const halos = useRef<(THREE.Mesh | null)[]>([]);
+
+  const geo = useMemo(() => {
+    const print = new THREE.PlaneGeometry((PRINT_LEN * PRINT_W) / PRINT_PX, (PRINT_LEN * PRINT_H) / PRINT_PX);
+    print.rotateX(-Math.PI / 2);
+    const halo = new THREE.PlaneGeometry(1.15, 1.7);
+    halo.rotateX(-Math.PI / 2);
+    return { print, halo };
+  }, []);
+  useEffect(
+    () => () => {
+      geo.print.dispose();
+      geo.halo.dispose();
+    },
+    [geo],
+  );
+
+  useFrame(({ clock }, dt) => {
+    const k = 1 - Math.exp(-Math.min(dt, 0.05) * 5);
+    const pulse = 0.5 + 0.5 * Math.sin(clock.elapsedTime * 3);
+    prints.current.forEach((m, i) => {
       if (!m) return;
+      const mat = m.material as THREE.MeshStandardMaterial;
+      const made = i <= active;
       const current = i === active;
-      const target = current ? 1.18 + Math.sin(clock.elapsedTime * 4) * 0.06 : i < active ? 1 : 0.85;
-      m.scale.setScalar(THREE.MathUtils.lerp(m.scale.x, target, 0.15));
+      // Pigment glows a little of its own so the prints read on the dark
+      // floor; the current step breathes.
+      const glow = current ? 0.75 + 0.35 * pulse : made ? 0.55 : 0.14;
+      mat.opacity += ((made ? 1 : 0.3) - mat.opacity) * k;
+      mat.emissiveIntensity += (glow - mat.emissiveIntensity) * k;
+      mat.color.lerp(made ? KUMKUM : GHOST, k);
+      mat.emissive.lerp(current ? CURRENT_GLOW : made ? KUMKUM_GLOW : GHOST, k);
+    });
+    halos.current.forEach((m, i) => {
+      if (!m) return;
+      const mat = m.material as THREE.MeshBasicMaterial;
+      mat.opacity += ((i === active ? 0.3 + 0.22 * pulse : 0) - mat.opacity) * k;
     });
   });
 
-  if (!tex) return null;
+  if (!art) return null;
   return (
     <group>
-      {Array.from({ length: STEPS }, (_, i) => {
-        const theta = angleOf(i);
-        const p = onFloor(theta, PATH_R);
-        const lit = i <= active;
-        return (
+      {PRINTS.map((p, i) => (
+        <group key={i} position={[p.x, 0, p.z]} rotation-y={p.turn}>
           <mesh
-            key={i}
             ref={(m) => {
-              refs.current[i] = m;
+              halos.current[i] = m;
             }}
-            geometry={geo}
-            position={[p.x, 0.02, p.z]}
-            // The art's toes point up the texture; turn them along the walk.
-            rotation-y={theta}
+            geometry={geo.halo}
+            position-y={0.016}
+            renderOrder={1}
           >
             <meshBasicMaterial
-              map={tex}
-              color={lit ? COLORS.goldBright : COLORS.ivory}
+              map={art.glow}
+              color={COLORS.goldBright}
               transparent
-              opacity={lit ? 1 : 0.22}
+              opacity={0}
+              blending={THREE.AdditiveBlending}
               depthWrite={false}
               toneMapped={false}
             />
           </mesh>
-        );
-      })}
+          <mesh
+            ref={(m) => {
+              prints.current[i] = m;
+            }}
+            geometry={geo.print}
+            position-y={0.02}
+            renderOrder={2}
+          >
+            <meshStandardMaterial
+              map={p.right ? art.right : art.left}
+              emissiveMap={p.right ? art.right : art.left}
+              emissive={GHOST}
+              emissiveIntensity={0.14}
+              color={GHOST}
+              roughness={1}
+              metalness={0}
+              transparent
+              opacity={0.3}
+              depthWrite={false}
+            />
+          </mesh>
+        </group>
+      ))}
     </group>
   );
 }
