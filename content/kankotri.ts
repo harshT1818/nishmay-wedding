@@ -296,6 +296,8 @@ export const family = {
   ] as L[],
   brideSide: { en: "Bride's parents", gu: "કન્યાના માતા-પિતા" },
   groomSide: { en: "Groom's parents", gu: "વરના માતા-પિતા" },
+  brideBrother: { en: "Bride's brother", gu: "કન્યાના ભાઈ" }, // VERIFY
+  brideBrotherName: { en: "Harsh Thaker", gu: "હર્ષ ઠાકર" }, // VERIFY
   brideParents: {
     en: "Hemaben & Lineshbhai Narayanbhai Thaker",
     gu: "અ.સૌ. હેમાબેન તથા શ્રી લિનેશભાઈ નારાયણભાઈ ઠાકર",
