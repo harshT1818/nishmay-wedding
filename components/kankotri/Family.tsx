@@ -22,7 +22,7 @@ function Diya() {
   );
 }
 
-function ParentCard({ side, names, icon, delay, extra }: { side: L; names: L; icon: IconName; delay: number; extra?: { label: L; name: L } }) {
+function ParentCard({ side, names, icon, delay, extra }: { side: L; names: L; icon: IconName; delay: number; extra?: { label: L; names: L[] } }) {
   const reduce = useReduceMotion();
   return (
     <motion.div
@@ -44,9 +44,11 @@ function ParentCard({ side, names, icon, delay, extra }: { side: L; names: L; ic
           <p className="k-caps text-[11px] tracking-[0.3em] text-gold">
             <Tx v={extra.label} />
           </p>
-          <p className="k-display mt-2 text-xl leading-snug text-ivory sm:text-2xl">
-            <Tx v={extra.name} />
-          </p>
+          {extra.names.map((n, i) => (
+            <p key={i} className="k-display mt-2 text-xl leading-snug text-ivory sm:text-2xl">
+              <Tx v={n} />
+            </p>
+          ))}
         </div>
       )}
     </motion.div>
@@ -105,9 +107,15 @@ export default function Family() {
               names={family.brideParents}
               icon="kalash"
               delay={0}
-              extra={{ label: family.brideBrother, name: family.brideBrotherName }}
+              extra={{ label: family.brideBrother, names: [family.brideBrotherName] }}
             />
-            <ParentCard side={family.groomSide} names={family.groomParents} icon="shehnai-player" delay={0.12} />
+            <ParentCard
+              side={family.groomSide}
+              names={family.groomParents}
+              icon="shehnai-player"
+              delay={0.12}
+              extra={{ label: family.groomBrothers, names: family.groomBrotherNames }}
+            />
           </div>
         </div>
       </div>

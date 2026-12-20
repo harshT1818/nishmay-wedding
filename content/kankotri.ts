@@ -298,6 +298,11 @@ export const family = {
   groomSide: { en: "Groom's parents", gu: "વરના માતા-પિતા" },
   brideBrother: { en: "Bride's brother", gu: "કન્યાના ભાઈ" }, // VERIFY
   brideBrotherName: { en: "Harsh Thaker", gu: "હર્ષ ઠાકર" }, // VERIFY
+  groomBrothers: { en: "Groom's brothers", gu: "વરના ભાઈઓ" }, // VERIFY
+  groomBrotherNames: [
+    { en: "Aniket Gami", gu: "અનિકેત ગામી" }, // VERIFY
+    { en: "Hiren Gami", gu: "હિરેન ગામી" }, // VERIFY
+  ] as L[],
   brideParents: {
     en: "Hemaben & Lineshbhai Narayanbhai Thaker",
     gu: "અ.સૌ. હેમાબેન તથા શ્રી લિનેશભાઈ નારાયણભાઈ ઠાકર",
