@@ -27,11 +27,6 @@ const flap = (reduce: boolean, delay: number) =>
 const copy = {
   eyebrow: { en: "The celebrations", gu: "શુભ પ્રસંગો" },
   title: { en: "You're invited to", gu: "આપને આમંત્રણ છે" },
-  intro: {
-    en: "Every muhurat below is from the printed Kankotri. Tap a ritual to see what happens.",
-    gu: "નીચેના બધા મુહૂર્ત કંકોત્રી મુજબ છે. વિધિ વિશે જાણવા તેના પર ટેપ કરો.",
-  },
-  chapter: { en: "Chapter", gu: "પ્રસંગ" },
   date: { en: "Date", gu: "તારીખ" },
   venue: { en: "Venue", gu: "શુભ સ્થળ" },
 };
@@ -172,7 +167,6 @@ function Timeline({ schedule, accent }: { schedule: Muhurat[]; accent: string })
 
 function Ceremony({ c, index }: { c: CeremonyView; index: number }) {
   const reduce = useReduceMotion();
-  const chapter = String(index + 1).padStart(2, "0");
 
   return (
     <article
@@ -235,10 +229,7 @@ function Ceremony({ c, index }: { c: CeremonyView; index: number }) {
 
         {/* Details */}
         <div className="px-6 pb-8 pt-6 sm:px-10 lg:py-12 lg:pl-4 lg:pr-12">
-          <p className="k-caps text-[11px] tracking-[0.3em] text-gold">
-            <Tx v={copy.chapter} /> {chapter}
-          </p>
-          <h3 id={`ceremony-title-${index}`} className="k-display mt-3 text-[2.4rem] leading-[1.02] sm:text-6xl">
+          <h3 id={`ceremony-title-${index}`} className="k-display text-[2.4rem] leading-[1.02] sm:text-6xl">
             <Tx v={c.title} />
           </h3>
           {c.subtitle && (
@@ -376,42 +367,13 @@ export default function Celebrations({ items }: { items: CeremonyView[] }) {
   return (
     <section id="celebrations" className="relative bg-night px-4 py-20 text-ivory sm:px-6 sm:py-28">
       <div className="mx-auto max-w-6xl">
-        <div className="grid gap-8">
-          <div>
-            <Eyebrow v={copy.eyebrow} className="text-gold" />
-            <h2 className="k-display mt-4 text-[2.75rem] leading-[1.02] sm:text-7xl">
-              <Tx v={copy.title} />
-            </h2>
-            <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-ivory/70">
-              <Tx v={copy.intro} />
-            </p>
-          </div>
+        {/* Just the eyebrow: the ceremony cards speak for themselves. */}
+        <Eyebrow v={copy.eyebrow} className="text-gold" />
+        <h2 className="sr-only">
+          <Tx v={copy.eyebrow} />
+        </h2>
 
-          {items.length > 1 && (
-            <nav aria-label="Jump to a ceremony" className="-mx-4 overflow-x-auto px-4 pb-1 no-scrollbar lg:mx-0 lg:overflow-visible lg:px-0">
-              <ul className="flex gap-2 lg:flex-wrap">
-                {items.map((c, i) => (
-                  <li key={c.id}>
-                    <a
-                      href={`#ceremony-${c.kind}-${i}`}
-                      className="k-focus flex min-h-12 items-center gap-2.5 whitespace-nowrap rounded-full border border-white/15 py-1.5 pl-1.5 pr-4 text-sm transition hover:border-gold/60 hover:bg-white/5"
-                    >
-                      <span
-                        className="grid h-9 w-9 place-items-center rounded-full"
-                        style={{ background: c.theme.accent }}
-                      >
-                        <CardIcon name={c.theme.icon} className="h-5 w-5 text-gold-bright" />
-                      </span>
-                      <Tx v={c.title} />
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          )}
-        </div>
-
-        <div className="mt-12 space-y-8 sm:space-y-12">
+        <div className="mt-8 space-y-8 sm:space-y-12">
           {items.map((c, i) => (
             <motion.div
               key={c.id}

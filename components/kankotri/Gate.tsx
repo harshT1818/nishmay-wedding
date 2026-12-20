@@ -15,6 +15,9 @@ import { LangToggle } from "@/components/kankotri/TopBar";
 import { requestTiltPermission, useTiltOffset } from "@/components/kankotri/motion3d";
 
 const EASE = [0.7, 0, 0.2, 1] as const;
+// The doors swing for SWING seconds after DELAY, then the gate unmounts.
+const DELAY = 0.25;
+const SWING = 1.6;
 
 function Door({ side, open }: { side: "left" | "right"; open: boolean }) {
   const reduce = useReduceMotion();
@@ -32,10 +35,20 @@ function Door({ side, open }: { side: "left" | "right"; open: boolean }) {
         open
           ? reduce
             ? { opacity: 0 }
-            : { rotateY: isLeft ? 104 : -104, opacity: 0.4 }
+            : // Stop short of edge-on: with backface hidden, passing 90° makes
+              // the door blink out. Instead it fades away through the second
+              // half of the swing, so nothing is left to cut when the gate goes.
+              { rotateY: isLeft ? 84 : -84, opacity: [1, 1, 0] }
           : { rotateY: 0, opacity: 1 }
       }
-      transition={{ duration: reduce ? 0.4 : 1.5, ease: EASE, delay: 0.25 }}
+      transition={
+        reduce
+          ? { duration: 0.4 }
+          : {
+              rotateY: { duration: SWING, ease: EASE, delay: DELAY },
+              opacity: { duration: SWING, ease: "easeIn", times: [0, 0.45, 1], delay: DELAY },
+            }
+      }
     >
       <div className="k-jaali absolute inset-0" />
       <div
@@ -67,7 +80,7 @@ function Door({ side, open }: { side: "left" | "right"; open: boolean }) {
             className="absolute inset-0 bg-black"
             initial={false}
             animate={{ opacity: open ? 0.7 : 0 }}
-            transition={{ duration: 1.5, ease: EASE, delay: 0.25 }}
+            transition={{ duration: SWING, ease: EASE, delay: DELAY }}
           />
           {/* ...and a band of gold light slides across it as it swings. */}
           <motion.div
@@ -114,7 +127,7 @@ export default function Gate({ guestName }: { guestName: string }) {
 
   useEffect(() => {
     if (!opened) return;
-    const id = window.setTimeout(() => setGone(true), reduce ? 500 : 1800);
+    const id = window.setTimeout(() => setGone(true), reduce ? 500 : (DELAY + SWING) * 1000 + 100);
     return () => window.clearTimeout(id);
   }, [opened, reduce]);
 
