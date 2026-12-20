@@ -148,6 +148,28 @@ export const letter = {
     en: "on Monday, 15 February 2027, Maha Sud Nom, Samvat 2083.",
     gu: "સાથે સંવત ૨૦૮૩ ના મહા સુદ નોમને સોમવાર તા. ૧૫-૦૨-૨૦૨૭ ના શુભદિને નિર્ધાર્યા છે.",
   },
+  /*
+   * For a guest who isn't invited to the wedding itself (Mangal Parinay): the
+   * couple is still announced, but the wedding date and the request to attend
+   * it are replaced by their own ceremonies.
+   */
+  inviteOther: {
+    en: "joyfully share the wedding of their daughter",
+    gu: "ની સુપુત્રી",
+  },
+  /** Followed by the guest's ceremony titles, joined. */
+  joinUs: {
+    en: "and request the pleasure of your company at the",
+    gu: "સાથે નિર્ધાર્યા છે. આ શુભ અવસરે", // VERIFY
+  },
+  joinUsEnd: {
+    en: ".",
+    gu: "માં પધારવા આપને સ્નેહભર્યું આમંત્રણ છે.", // VERIFY
+  },
+  requestOther: {
+    en: "Please come and celebrate with the couple.",
+    gu: "આપની હાજરીથી પ્રસંગની શોભા વધારશોજી.", // VERIFY
+  },
   request: {
     en: "Please come and bless the couple as they take their first steps together.",
     gu: "આ શુભ પ્રસંગે પ્રભુતામાં પગલા ભરતા નવદંપતીને આશીર્વાદ આપવા પધારી શોભામાં અભિવૃદ્ધિ કરશોજી.",
@@ -160,6 +182,7 @@ export const letter = {
 
 export const tithi = {
   eyebrow: { en: "Two days, one forever", gu: "બે દિવસ, એક જીવનભરનો સાથ" }, // VERIFY
+  eyebrowOne: { en: "Save the date", gu: "તારીખ યાદ રાખજો" }, // VERIFY
   days: [
     {
       date: { en: "Sunday, 14 February", gu: "રવિવાર, ૧૪ ફેબ્રુઆરી" },
@@ -345,6 +368,24 @@ export const finale = {
 /* ------------------------------------------------------------------ */
 
 const GU_DIGITS = "૦૧૨૩૪૫૬૭૮૯";
+
+/**
+ * The cover and closing date lines, for only the days this guest is invited
+ * on. No dated ceremony (or both days) gives the full "14 & 15 February".
+ */
+export function invitedDates(isoDates: string[]): { line: L; short: L; plain: string } {
+  const mine = tithi.days.filter((d) => isoDates.includes(d.iso));
+  const days = mine.length > 0 ? mine : tithi.days;
+  const en = days.map((d) => d.day).join(" & ");
+  const gu = days.map((d) => toGujaratiDigits(d.day)).join(" અને ");
+  const enShort = days.map((d) => d.day).join(" · ");
+  const guShort = days.map((d) => toGujaratiDigits(d.day)).join(" · ");
+  return {
+    line: { en: `${en} February 2027 · Mumbai`, gu: `${gu} ફેબ્રુઆરી ૨૦૨૭ · મુંબઈ` },
+    short: { en: `${enShort} February 2027`, gu: `${guShort} ફેબ્રુઆરી ૨૦૨૭` },
+    plain: `${en} February 2027`,
+  };
+}
 
 export function toGujaratiDigits(value: string): string {
   return value.replace(/[0-9]/g, (d) => GU_DIGITS[Number(d)]);

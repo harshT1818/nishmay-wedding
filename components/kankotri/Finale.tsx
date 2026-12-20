@@ -7,7 +7,7 @@ import Image from "next/image";
 import { ArrowUp } from "lucide-react";
 import { useRef, useState } from "react";
 
-import { finale, saptapadi, ui } from "@/content/kankotri";
+import { finale, saptapadi, ui, type L } from "@/content/kankotri";
 import { Tx } from "@/components/invitation/WeddingExperience";
 import { CardIcon, Lattice } from "@/components/kankotri/primitives";
 import { SceneBoundary, useCan3D } from "@/components/kankotri/three/support";
@@ -15,7 +15,7 @@ import { SceneBoundary, useCan3D } from "@/components/kankotri/three/support";
 // Downloaded only when a capable device nears the end of the page.
 const PetalScene = dynamic(() => import("@/components/kankotri/three/PetalScene"), { ssr: false });
 
-export default function Finale() {
+export default function Finale({ dates }: { dates: L }) {
   const reduce = useReduceMotion();
   const ref = useRef<HTMLElement | null>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end end"] });
@@ -67,7 +67,7 @@ export default function Finale() {
             <Tx v={saptapadi.signature} />
           </motion.p>
           <p className="k-caps mt-3 text-xs tracking-[0.34em] text-ivory/70">
-            <Tx v={finale.dates} />
+            <Tx v={dates} />
           </p>
         </div>
 

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cache } from "react";
 import { notFound } from "next/navigation";
 
 import { inviteFontVariables } from "./fonts";
@@ -22,24 +23,43 @@ import {
   countdownTarget,
   PRIVATE_CARD_PAGES,
 } from "@/lib/invitations/ceremonies";
-import { resolveInvitation } from "@/lib/invitations/resolveInvitation";
+import { invitedDates } from "@/content/kankotri";
+import { resolveInvitation as resolveUncached } from "@/lib/invitations/resolveInvitation";
 import { getRSVPStatus } from "@/lib/rsvp/getRSVPStatus";
+import type { WeddingEvent } from "@/types/invitation";
 
 type InvitationPageProps = {
   params: Promise<{ invitationId: string }>;
 };
 
-// Personal links: keep them out of search engines and link previews generic.
-export const metadata: Metadata = {
-  title: "Nishita weds Mayur · Shubh Vivah",
-  description: "You're invited · 14 & 15 February 2027 · Mumbai",
-  robots: { index: false, follow: false },
-  openGraph: {
-    title: "Nishita weds Mayur",
-    description: "Shubh Vivah · 14 & 15 February 2027 · Mumbai",
-    images: [{ url: "/kankotri/og-cover.jpg", width: 1200, height: 742 }],
-  },
-};
+/** The days a guest is invited on: the DB date, else the printed card's. */
+function invitedDatesFor(events: WeddingEvent[]) {
+  return invitedDates([
+    ...events.flatMap((e) => (e.isoDate ? [e.isoDate] : [])),
+    ...buildCeremonies(events).flatMap((v) => (v.startsAt ? [v.startsAt.slice(0, 10)] : [])),
+  ]);
+}
+
+// One lookup per request, shared by the metadata and the page.
+const resolveInvitation = cache(resolveUncached);
+
+// Personal links: keep them out of search engines. The preview names only the
+// days this guest is invited on, never their name.
+export async function generateMetadata({ params }: InvitationPageProps): Promise<Metadata> {
+  const { invitationId } = await params;
+  const resolved = await resolveInvitation(invitationId);
+  const dates = resolved ? invitedDatesFor(resolved.invitation.events).plain : invitedDates([]).plain;
+  return {
+    title: "Nishita weds Mayur · Shubh Vivah",
+    description: `You're invited · ${dates} · Mumbai`,
+    robots: { index: false, follow: false },
+    openGraph: {
+      title: "Nishita weds Mayur",
+      description: `Shubh Vivah · ${dates} · Mumbai`,
+      images: [{ url: "/kankotri/og-cover.jpg", width: 1200, height: 742 }],
+    },
+  };
+}
 
 export default async function InvitationPage({ params }: InvitationPageProps) {
   const { invitationId } = await params;
@@ -53,6 +73,9 @@ export default async function InvitationPage({ params }: InvitationPageProps) {
   const isOpen = invitation.isOpen === true;
   const rsvpStatus = isDemo || isOpen ? null : await getRSVPStatus(invitation.id);
   const ceremonyViews = buildCeremonies(invitation.events);
+  // Everything on the page speaks only of this guest's own ceremonies.
+  const hasWedding = ceremonyViews.some((v) => v.kind === "parinay");
+  const dates = invitedDatesFor(invitation.events);
 
   // Shared pages are public files; ceremony pages come from the guarded route.
   const token = encodeURIComponent(invitationId);
@@ -70,9 +93,13 @@ export default async function InvitationPage({ params }: InvitationPageProps) {
         <TopBar showRsvp={!isOpen} />
 
         <main className="k-sans min-h-screen overflow-x-clip bg-night text-ivory">
-          <CoverHero />
+          <CoverHero datesLine={dates.line} />
           <Invocation />
-          <Letter guestName={invitation.guestName} />
+          <Letter
+            guestName={invitation.guestName}
+            hasWedding={hasWedding}
+            ceremonies={ceremonyViews.filter((v) => v.kind !== "parinay").map((v) => v.title)}
+          />
           <Moments />
           <Tithi
             target={countdownTarget(ceremonyViews)}
@@ -86,7 +113,7 @@ export default async function InvitationPage({ params }: InvitationPageProps) {
           <CardKeepsake pages={cardPages} />
         </main>
 
-        <Finale />
+        <Finale dates={dates.short} />
       </WeddingExperienceProvider>
     </div>
   );

@@ -184,7 +184,7 @@ export default function Tithi({ target, dates }: { target: CountdownTarget | nul
 
         <div className="relative mx-auto max-w-5xl">
           <div className="flex justify-center">
-            <Eyebrow v={tithi.eyebrow} className="text-gold-bright" />
+            <Eyebrow v={days.length === 1 ? tithi.eyebrowOne : tithi.eyebrow} className="text-gold-bright" />
           </div>
 
           <h2 id="tithi-title" className="sr-only">

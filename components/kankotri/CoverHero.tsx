@@ -7,7 +7,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 
-import { couple, ui } from "@/content/kankotri";
+import { couple, ui, type L } from "@/content/kankotri";
 import {
   Tx,
   useWeddingExperience,
@@ -98,7 +98,7 @@ function Petals({ tx, ty }: { tx: MotionValue<number>; ty: MotionValue<number> }
   );
 }
 
-export default function CoverHero() {
+export default function CoverHero({ datesLine }: { datesLine: L }) {
   const { opened } = useWeddingExperience();
   const reduce = useReduceMotion();
   const ref = useRef<HTMLElement | null>(null);
@@ -261,7 +261,7 @@ export default function CoverHero() {
           transition={{ delay: 0.8, duration: 1 }}
           className="k-caps mt-3 rounded-full border border-gold/30 bg-night/70 px-4 py-2 text-[11px] tracking-[0.26em] text-ivory backdrop-blur-sm sm:text-xs"
         >
-          <Tx v={ui.datesLine} />
+          <Tx v={datesLine} />
         </motion.p>
       </motion.div>
 

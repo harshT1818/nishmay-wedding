@@ -5,7 +5,7 @@ import { useReduceMotion } from "@/components/kankotri/useReduceMotion";
 import Image from "next/image";
 import { useRef } from "react";
 
-import { letter } from "@/content/kankotri";
+import { letter, type L } from "@/content/kankotri";
 import { Tx, useWeddingExperience } from "@/components/invitation/WeddingExperience";
 import { CardIcon } from "@/components/kankotri/primitives";
 
@@ -32,7 +32,29 @@ function Line({
   );
 }
 
-export default function Letter({ guestName }: { guestName: string }) {
+function listEn(items: string[]) {
+  if (items.length <= 1) return items.join("");
+  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
+
+/**
+ * `ceremonies`: titles of the guest's ceremonies other than the wedding itself.
+ * A guest invited to the wedding (Mangal Parinay) reads the card's text as
+ * printed; anyone else is told only about their own ceremonies.
+ */
+export default function Letter({
+  guestName,
+  hasWedding,
+  ceremonies,
+}: {
+  guestName: string;
+  hasWedding: boolean;
+  ceremonies: L[];
+}) {
+  const joined: L = {
+    en: listEn(ceremonies.map((c) => c.en)),
+    gu: ceremonies.map((c) => c.gu).join(", "),
+  };
   const reduce = useReduceMotion();
   const { lang } = useWeddingExperience();
   const ref = useRef<HTMLElement | null>(null);
@@ -113,7 +135,7 @@ export default function Letter({ guestName }: { guestName: string }) {
             <Tx v={letter.brideParents} />
           </p>
           <p className="mt-1 text-[15px] text-ink/80">
-            <Tx v={letter.invite} />
+            <Tx v={hasWedding ? letter.invite : letter.inviteOther} />
           </p>
         </Line>
 
@@ -140,13 +162,22 @@ export default function Letter({ guestName }: { guestName: string }) {
 
         <Line delay={0.38} className="mt-5">
           <p className="k-display text-lg italic text-sindoor-deep sm:text-xl">
-            <Tx v={letter.fixedOn} />
+            {hasWedding || ceremonies.length === 0 ? (
+              <Tx v={letter.fixedOn} />
+            ) : (
+              <Tx
+                v={{
+                  en: `${letter.joinUs.en} ${joined.en}${letter.joinUsEnd.en}`,
+                  gu: `${letter.joinUs.gu} ${joined.gu} ${letter.joinUsEnd.gu}`,
+                }}
+              />
+            )}
           </p>
         </Line>
 
         <Line delay={0.4} className="mt-7">
           <p className="text-[15px] leading-relaxed text-ink/80">
-            <Tx v={letter.request} />
+            <Tx v={hasWedding || ceremonies.length === 0 ? letter.request : letter.requestOther} />
           </p>
         </Line>
 
