@@ -92,15 +92,23 @@ function guestState(guest: ManagedGuest): Exclude<GuestFilter, "all"> {
   return "waiting";
 }
 
+// Emoji from code points, not literal glyphs, so a re-save in the wrong
+// encoding can't corrupt them. Single code points only: no variation
+// selectors (U+FE0F), which WhatsApp mishandles. Same fix as Save the Date.
+const YELLOW_HEART = String.fromCodePoint(0x1f49b); // 💛
+const SPARKLES = String.fromCodePoint(0x2728); // ✨
+
 function whatsappHref(guest: ManagedGuest, origin: string) {
   const message =
-    `Hi ${guest.display_name}! 💛\n\n` +
+    `Hi ${guest.display_name}! ${YELLOW_HEART}\n\n` +
     `We'd love for you to be a part of Nishita & Mayur's wedding celebrations.\n\n` +
-    `We've made a little invitation for you ✨\n` +
+    `We've made a little invitation for you ${SPARKLES}\n` +
     `${origin}${guest.invitation!.url!}\n\n` +
     `15 February 2027\n` +
     `#NishMayKiShaadi`;
-  return `https://wa.me/?text=${encodeURIComponent(message)}`;
+  // api.whatsapp.com/send, never wa.me: the wa.me redirect garbles emoji
+  // into "�" on the receiving end (see commit 81022cf).
+  return `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
 }
 
 async function readJson(response: Response) {
