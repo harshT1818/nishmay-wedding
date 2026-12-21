@@ -21,11 +21,15 @@ export type WeddingEvent = {
   instructions?: string;
 };
 
+export type RSVPStatus = "attending" | "not_attending" | null;
+
 export type Invitation = {
   id: string;
   /** Empty for an open link, which greets nobody by name. */
   guestName: string;
   /** An open link anyone can be sent: no name on it and no RSVP. */
   isOpen?: boolean;
+  /** The guest's saved reply; loaded with the invitation in one query. */
+  rsvpStatus?: RSVPStatus;
   events: WeddingEvent[];
 };

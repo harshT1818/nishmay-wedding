@@ -25,7 +25,6 @@ import {
 } from "@/lib/invitations/ceremonies";
 import { invitedDates } from "@/content/kankotri";
 import { resolveInvitation as resolveUncached } from "@/lib/invitations/resolveInvitation";
-import { getRSVPStatus } from "@/lib/rsvp/getRSVPStatus";
 import type { WeddingEvent } from "@/types/invitation";
 
 type InvitationPageProps = {
@@ -56,7 +55,8 @@ export async function generateMetadata({ params }: InvitationPageProps): Promise
     openGraph: {
       title: "Nishita weds Mayur",
       description: `Shubh Vivah · ${dates} · Mumbai`,
-      images: [{ url: "/kankotri/og-cover.jpg", width: 1200, height: 742 }],
+      // ?v= busts WhatsApp's preview cache when the image changes.
+      images: [{ url: "/kankotri/og-cover.jpg?v=2", width: 1200, height: 630, alt: "Nishita weds Mayur" }],
     },
   };
 }
@@ -71,7 +71,7 @@ export default async function InvitationPage({ params }: InvitationPageProps) {
 
   const { invitation, isDemo } = resolved;
   const isOpen = invitation.isOpen === true;
-  const rsvpStatus = isDemo || isOpen ? null : await getRSVPStatus(invitation.id);
+  const rsvpStatus = isDemo || isOpen ? null : (invitation.rsvpStatus ?? null);
   const ceremonyViews = buildCeremonies(invitation.events);
   // Everything on the page speaks only of this guest's own ceremonies.
   const hasWedding = ceremonyViews.some((v) => v.kind === "parinay");
