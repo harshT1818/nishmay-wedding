@@ -102,16 +102,20 @@ function guestState(guest: ManagedGuest): Exclude<GuestFilter, "all"> {
 // selectors (U+FE0F), which WhatsApp mishandles. Same fix as Save the Date.
 const YELLOW_HEART = String.fromCodePoint(0x1f49b); // 💛
 const SPARKLES = String.fromCodePoint(0x2728); // ✨
+const RING = String.fromCodePoint(0x1f48d); // 💍
 
 function whatsappHref(guest: ManagedGuest, origin: string) {
   // An open link's name is only our label, so it never goes in the message.
   const greeting = guest.is_open ? "Hi!" : `Hi ${guest.display_name}!`;
+  // *bold* is WhatsApp formatting. No date here: each guest's link shows
+  // only their own ceremonies, and the link preview carries their dates.
+  // The link goes last so the preview card sits right under the message.
   const message =
     `${greeting} ${YELLOW_HEART}\n\n` +
-    `We'd love for you to be a part of Nishita & Mayur's wedding celebrations.\n\n` +
-    `We've made a little invitation for you ${SPARKLES}\n` +
+    `With the blessings of our families, we warmly invite you to celebrate\n` +
+    `*Nishita & Mayur* ${RING}\n\n` +
+    `Your invitation ${SPARKLES}\n` +
     `${origin}${guest.invitation!.url!}\n\n` +
-    `15 February 2027\n` +
     `#NishMayKiShaadi`;
   // api.whatsapp.com/send, never wa.me: the wa.me redirect garbles emoji
   // into "�" on the receiving end (see commit 81022cf).
