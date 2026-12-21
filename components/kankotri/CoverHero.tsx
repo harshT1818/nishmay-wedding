@@ -21,7 +21,7 @@ const loadPetalScene = () => import("@/components/kankotri/three/PetalScene");
 const PetalScene = dynamic(loadPetalScene, { ssr: false });
 
 /** Where the blank medallion sits in cover-blank.jpg (fractions of the image). */
-const MEDALLION = { x: 0.4988, y: 0.737, w: 0.13, h: 0.237 };
+const MEDALLION = { x: 0.4935, y: 0.7406, w: 0.13, h: 0.237 };
 const RATIO = 2400 / 1484;
 
 /** Used only where WebGL is off: phones on Data Saver, very low memory, or a failed scene. */
@@ -209,9 +209,10 @@ export default function CoverHero({ datesLine }: { datesLine: L }) {
             </motion.span>
             {name(couple.groom.en, 1.15)}
           </h1>
+          {/* Out of flow, so it doesn't push the names above the oval's centre */}
           <motion.span
             aria-hidden
-            className="mt-[0.5cqw] block h-px bg-gold/70"
+            className="absolute left-1/2 top-[calc(50%+3.4cqw)] block h-px -translate-x-1/2 bg-gold/70"
             initial={reduce ? false : { width: 0 }}
             animate={opened ? { width: "40%" } : undefined}
             transition={{ delay: 1.6, duration: 0.9 }}

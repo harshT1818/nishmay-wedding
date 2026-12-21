@@ -17,7 +17,7 @@ const HavanScene = dynamic(() => import("@/components/kankotri/three/HavanScene"
 const STEPS = 7;
 // Footprints walk clockwise around the fire, starting bottom-left.
 const ANGLES = Array.from({ length: STEPS }, (_, i) => 150 + (i * 240) / (STEPS - 1));
-const RING_SIZE = "aspect-square w-[min(84vw,48svh,440px)]";
+const RING_SIZE = "aspect-square w-[min(80vw,40svh,420px)]";
 
 /** With the 3D scene showing, a compact row of steps to jump between vows. */
 function StepDots({ active, onPick }: { active: number; onPick: (i: number) => void }) {
@@ -227,7 +227,7 @@ export default function Saptapadi() {
 
   return (
     <section ref={ref} id="saptapadi" className="relative h-[340svh] bg-night text-ivory">
-      <div className="sticky top-0 flex h-svh flex-col items-center justify-center overflow-hidden px-6 pt-16">
+      <div className="sticky top-0 flex h-svh flex-col items-center justify-center overflow-hidden px-6 pb-6 pt-14">
         <motion.div
           aria-hidden
           className="pointer-events-none absolute inset-0 [background:radial-gradient(45%_40%_at_50%_52%,#8c1c2e_0%,transparent_75%)]"
@@ -275,7 +275,7 @@ export default function Saptapadi() {
           <VowText active={active} />
         </div>
         <motion.p
-          className="k-script relative mt-1 text-3xl text-gold-bright sm:text-4xl"
+          className="k-script relative text-3xl leading-tight text-gold-bright sm:text-4xl"
           animate={{ opacity: active === STEPS - 1 ? 1 : 0, y: active === STEPS - 1 ? 0 : 10 }}
           transition={{ duration: 0.8 }}
         >
@@ -285,7 +285,11 @@ export default function Saptapadi() {
         {/* The pinned walk is long on a phone: let guests step past it */}
         <a
           href="#family"
-          className="k-focus k-caps absolute bottom-4 right-4 inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/15 bg-night/70 px-4 text-[11px] tracking-[0.2em] text-ivory/75 backdrop-blur transition hover:border-gold/50 hover:text-ivory"
+          aria-hidden={active === STEPS - 1 || undefined}
+          tabIndex={active === STEPS - 1 ? -1 : undefined}
+          className={`k-focus k-caps absolute bottom-4 right-4 inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/15 bg-night/70 px-4 text-[11px] tracking-[0.2em] text-ivory/75 backdrop-blur transition duration-500 hover:border-gold/50 hover:text-ivory ${
+            active === STEPS - 1 ? "pointer-events-none opacity-0" : ""
+          }`}
         >
           <Tx v={ui.skip} />
           <ChevronsDown size={14} aria-hidden />

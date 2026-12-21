@@ -30,22 +30,22 @@ function ParentCard({ side, names, icon, delay, extra }: { side: L; names: L; ic
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.5 }}
       transition={{ delay, duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-      className="relative flex flex-col items-center rounded-[24px] border border-gold/30 bg-sindoor-deep/60 px-6 py-8 text-center"
+      className="relative flex flex-col items-center rounded-[24px] border border-gold/30 bg-sindoor-deep/60 px-5 py-5 text-center sm:py-7"
     >
-      <CardIcon name={icon} className="h-14 w-12 text-gold" />
-      <p className="k-caps mt-4 text-[11px] tracking-[0.3em] text-gold">
+      <CardIcon name={icon} className="h-10 w-9 text-gold sm:h-14 sm:w-12" />
+      <p className="k-caps mt-2 text-[11px] tracking-[0.3em] text-gold">
         <Tx v={side} />
       </p>
-      <p className="k-display mt-3 text-2xl leading-snug text-ivory sm:text-[1.7rem]">
+      <p className="k-display mt-1.5 text-2xl leading-snug text-ivory sm:text-[1.7rem]">
         <Tx v={names} />
       </p>
       {extra && (
-        <div className="mt-5 border-t border-gold/20 pt-4">
+        <div className="mt-3 border-t border-gold/20 pt-3">
           <p className="k-caps text-[11px] tracking-[0.3em] text-gold">
             <Tx v={extra.label} />
           </p>
           {extra.names.map((n, i) => (
-            <p key={i} className="k-display mt-2 text-xl leading-snug text-ivory sm:text-2xl">
+            <p key={i} className="k-display mt-1 text-xl leading-snug text-ivory sm:text-2xl">
               <Tx v={n} />
             </p>
           ))}
@@ -60,7 +60,7 @@ export default function Family() {
   return (
     <section id="family" className="relative bg-maroon text-ivory">
       <Lattice />
-      <div className="px-5 py-20 sm:py-28">
+      <div className="px-5 py-12 sm:py-20">
         <div className="mx-auto max-w-5xl">
           <div className="flex flex-wrap justify-center gap-x-6 gap-y-2">
             {family.deities.map((d, i) => (
@@ -70,9 +70,9 @@ export default function Family() {
             ))}
           </div>
 
-          <div className="mt-10 text-center">
+          <div className="mt-6 text-center">
             <Eyebrow v={family.eyebrow} className="justify-center text-gold" />
-            <h2 className="k-display mt-4 text-[2.75rem] leading-tight sm:text-7xl">
+            <h2 className="k-display mt-2 text-[2.75rem] leading-tight sm:text-7xl">
               <Tx v={family.title} />
             </h2>
           </div>
@@ -83,25 +83,25 @@ export default function Family() {
             whileInView={{ opacity: 1 }}
             viewport={{ once: true, amount: 0.5 }}
             transition={{ duration: 1.2 }}
-            className="mx-auto mt-12 max-w-2xl rounded-[28px] border border-gold/25 bg-black/15 px-6 py-10 text-center"
+            className="mx-auto mt-7 max-w-2xl rounded-[28px] border border-gold/25 bg-black/15 px-5 py-6 text-center sm:py-8"
           >
             <Diya />
-            <p className="k-caps mt-4 text-xs tracking-[0.3em] text-gold-bright">
+            <p className="k-caps mt-2 text-xs tracking-[0.3em] text-gold-bright">
               <Tx v={family.blessingsTitle} />
             </p>
             <p className="mt-1 text-sm text-ivory/60">
               <Tx v={family.blessingsNote} />
             </p>
-            <ul className="mt-6 space-y-2">
+            <ul className="mt-3 space-y-1">
               {family.elders.map((g, i) => (
-                <li key={i} className="k-display text-2xl text-ivory sm:text-[1.7rem]">
+                <li key={i} className="k-display text-xl text-ivory sm:text-[1.7rem]">
                   <Tx v={g} />
                 </li>
               ))}
             </ul>
           </motion.div>
 
-          <div className="mt-6 grid gap-6 sm:grid-cols-2">
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 sm:gap-6">
             <ParentCard
               side={family.brideSide}
               names={family.brideParents}

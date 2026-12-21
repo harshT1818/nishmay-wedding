@@ -90,7 +90,7 @@ export default function Letter({
 
       <div className="mx-auto flex min-h-[78svh] max-w-[25rem] flex-col items-center justify-center text-center">
         <Line>
-          <p className="k-caps text-[11px] tracking-[0.34em] text-sindoor/80">
+          <p className="k-caps text-base font-semibold tracking-[0.3em] text-sindoor-deep sm:text-lg">
             <Tx v={letter.eyebrow} />
           </p>
         </Line>
@@ -103,11 +103,11 @@ export default function Letter({
           whileInView="shown"
           viewport={{ once: true, amount: 0.6 }}
         >
-          <p className="text-sm text-sindoor/70">
+          <p className="k-display text-lg italic text-sindoor-deep">
             <Tx v={letter.dear} />
           </p>
           <motion.p
-            className="k-script mt-1 px-2 text-[2.6rem] leading-tight text-sindoor sm:text-5xl"
+            className="k-display mt-1 px-2 pb-1 text-[2.4rem] font-semibold italic leading-tight text-sindoor sm:text-5xl"
             variants={{
               hidden: { clipPath: "inset(0 100% 0 0)" },
               shown: { clipPath: "inset(0 0% 0 0)" },
