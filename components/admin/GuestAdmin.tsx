@@ -104,7 +104,7 @@ const YELLOW_HEART = String.fromCodePoint(0x1f49b); // 💛
 const SPARKLES = String.fromCodePoint(0x2728); // ✨
 const RING = String.fromCodePoint(0x1f48d); // 💍
 
-function whatsappHref(guest: ManagedGuest, origin: string) {
+function shareMessage(guest: ManagedGuest, origin: string) {
   // An open link's name is only our label, so it never goes in the message.
   const greeting = guest.is_open ? "Hi!" : `Hi ${guest.display_name}!`;
   // *bold* is WhatsApp formatting. No date here: each guest's link shows
@@ -117,9 +117,49 @@ function whatsappHref(guest: ManagedGuest, origin: string) {
     `Your invitation ${SPARKLES}\n` +
     `${origin}${guest.invitation!.url!}\n\n` +
     `#NishMayKiShaadi`;
+  return message;
+}
+
+function whatsappHref(guest: ManagedGuest, origin: string) {
   // api.whatsapp.com/send, never wa.me: the wa.me redirect garbles emoji
   // into "�" on the receiving end (see commit 81022cf).
-  return `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
+  return `https://api.whatsapp.com/send?text=${encodeURIComponent(shareMessage(guest, origin))}`;
+}
+
+/*
+ * On phones, send the card itself: the share sheet gets the cover image with
+ * the message as its caption, so the guest sees the design even when WhatsApp
+ * shows no link preview. Desktop browsers can't share files, so they keep the
+ * plain api.whatsapp.com link.
+ */
+const SHARE_IMAGE = "/kankotri/share-card.jpg";
+let shareFile: Promise<File | null> | null = null;
+function loadShareFile() {
+  shareFile ??= fetch(SHARE_IMAGE)
+    .then((r) => (r.ok ? r.blob() : null))
+    .then((b) => (b ? new File([b], "Nishita-weds-Mayur.jpg", { type: "image/jpeg" }) : null))
+    .catch(() => null);
+  return shareFile;
+}
+
+async function shareCard(event: React.MouseEvent<HTMLAnchorElement>, guest: ManagedGuest, origin: string) {
+  // Touch devices only: desktop share sheets (Windows, macOS) rarely reach WhatsApp.
+  if (typeof navigator.canShare !== "function" || !window.matchMedia("(pointer: coarse)").matches) return;
+  // Decide synchronously; the image is fetched ahead of time on hover/touch.
+  event.preventDefault();
+  const href = event.currentTarget.href;
+  const file = await loadShareFile();
+  const data = file ? { files: [file], text: shareMessage(guest, origin) } : null;
+  if (!data || !navigator.canShare(data)) {
+    window.open(href, "_blank", "noopener,noreferrer");
+    return;
+  }
+  try {
+    await navigator.share(data);
+  } catch (error) {
+    // Cancelled by the user: nothing to do. Anything else: fall back to text.
+    if ((error as Error)?.name !== "AbortError") window.open(href, "_blank", "noopener,noreferrer");
+  }
 }
 
 async function readJson(response: Response) {
@@ -683,6 +723,9 @@ export default function GuestAdmin({ guests: initialGuests, events, initialFilte
               href={whatsappHref(guest, origin)}
               target="_blank"
               rel="noopener noreferrer"
+              onPointerEnter={() => void loadShareFile()}
+              onTouchStart={() => void loadShareFile()}
+              onClick={(e) => void shareCard(e, guest, origin)}
               className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#0f7d42] px-3 lg:min-h-9 text-[13px] font-medium text-white transition hover:bg-[#0b6535]"
               aria-label={guest.is_open ? `Send the open link “${guest.display_name}” on WhatsApp` : `Send ${guest.display_name}'s invitation on WhatsApp`}
             >
@@ -998,6 +1041,9 @@ export default function GuestAdmin({ guests: initialGuests, events, initialFilte
                 href={whatsappHref(createdOne, origin)}
                 target="_blank"
                 rel="noopener noreferrer"
+                onPointerEnter={() => void loadShareFile()}
+                onTouchStart={() => void loadShareFile()}
+                onClick={(e) => void shareCard(e, createdOne, origin)}
                 className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#0f7d42] px-4 text-sm font-medium text-white transition hover:bg-[#0b6535]"
               >
                 <Send size={16} aria-hidden />

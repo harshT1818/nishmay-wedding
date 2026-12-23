@@ -56,7 +56,17 @@ export async function generateMetadata({ params }: InvitationPageProps): Promise
       title: "Nishita weds Mayur",
       description: `Shubh Vivah · ${dates} · Mumbai`,
       // ?v= busts WhatsApp's preview cache when the image changes.
-      images: [{ url: "/kankotri/og-cover.jpg?v=2", width: 1200, height: 630, alt: "Nishita weds Mayur" }],
+      type: "website",
+      siteName: "Nishita weds Mayur",
+      images: [
+        {
+          url: "/kankotri/og-cover.jpg?v=3",
+          width: 1200,
+          height: 630,
+          type: "image/jpeg",
+          alt: "Nishita weds Mayur",
+        },
+      ],
     },
   };
 }
