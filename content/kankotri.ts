@@ -127,11 +127,11 @@ export const letter = {
   openName: { en: "Family & Friends", gu: "સ્નેહીજનો" }, // VERIFY
   grace: {
     en: "By the boundless grace of Shri Shamaliya Bhagwan and Shri Ahoj Mataji,",
-    gu: "સહર્ષ જણાવવાનું કે દેવગદાધર શ્રી શામળિયા ભગવાન તથા શ્રી ઓહોજ માતાજીની અસીમ કૃપાથી",
+    gu: "સહર્ષ જણાવવાનું કે દેવગદાધર શ્રી શામળિયા ભગવાન તથા શ્રી અહોજ માતાજીની અસીમ કૃપાથી",
   },
   brideParents: {
     en: "Hemaben & Lineshbhai Narayanbhai Thaker",
-    gu: "અ.સૌ. હેમાબેન તથા શ્રી લિનેશભાઈ નારાયણભાઈ ઠાકર",
+    gu: "અ.સૌ. હેમાબેન તથા લિનેશભાઈ નારાયણભાઈ ઠાકર", // as printed (card p.6)
   },
   invite: {
     en: "joyfully invite you to the wedding of their daughter",
@@ -315,7 +315,7 @@ export const family = {
   deities: [
     { en: "Shri Ganeshay Namah", gu: "શ્રી ગણેશાય નમઃ" },
     { en: "Shri Khodiyar Mata Prasanna", gu: "શ્રી ખોડિયાર માતા પ્રસન્ન" },
-    { en: "Shri Ahoj Mata Prasanna", gu: "શ્રી ઓહોજ માતા પ્રસન્ન" },
+    { en: "Shri Ahoj Mata Prasanna", gu: "શ્રી અહોજ માતા પ્રસન્ન" },
     { en: "Shri Gayatri Mata Prasanna", gu: "શ્રી ગાયત્રી માતા પ્રસન્ન" },
   ] as L[],
 };
