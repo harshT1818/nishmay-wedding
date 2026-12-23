@@ -63,8 +63,9 @@ function drift(eventSlug: string, field: string, db: string, card: string) {
 
 const normalise = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
+/** Directions to the venue from wherever the guest is: no origin, ever. */
 function mapsSearch(query: string) {
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(query)}`;
 }
 
 function calStamp(isoDate: string, time: string) {

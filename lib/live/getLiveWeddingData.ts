@@ -3,6 +3,7 @@ import "server-only";
 import {
   createServerSupabaseClient,
 } from "@/lib/supabase/server";
+import { guestDirections } from "@/lib/maps/directions";
 
 export type LiveEvent = {
   id: string;
@@ -235,6 +236,18 @@ export async function getLiveWeddingData() {
           event.live_message,
       }),
     );
+
+  // Directions from each guest's own location, never from where a link was shared.
+  await Promise.all(
+    events.map(async (event) => {
+      // Only a real venue: an area name alone ("Mira Road") isn't worth a Directions button.
+      const venue =
+        event.venueName || event.address
+          ? [event.venueName, event.address ?? event.locationName].filter(Boolean).join(", ")
+          : null;
+      event.mapsUrl = (await guestDirections(event.mapsUrl, venue)) ?? null;
+    }),
+  );
 
   const updates: WeddingUpdate[] =
     (
