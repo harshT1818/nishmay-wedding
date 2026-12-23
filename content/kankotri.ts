@@ -126,7 +126,7 @@ export const letter = {
   /** The name line on an open link, which isn't addressed to anyone. */
   openName: { en: "Family & Friends", gu: "સ્નેહીજનો" }, // VERIFY
   grace: {
-    en: "By the boundless grace of Shri Shamaliya Bhagwan and Shri Ohoj Mataji,",
+    en: "By the boundless grace of Shri Shamaliya Bhagwan and Shri Ahoj Mataji,",
     gu: "સહર્ષ જણાવવાનું કે દેવગદાધર શ્રી શામળિયા ભગવાન તથા શ્રી ઓહોજ માતાજીની અસીમ કૃપાથી",
   },
   brideParents: {
@@ -213,14 +213,14 @@ export const eventThemes: Record<EventKind, EventTheme> = {
     accent: "#1d6a5f",
     accentDeep: "#0d3a34",
     art: "/kankotri/chhatri-left.jpg",
-    artPosition: "50% 40%",
+    artPosition: "50% 50%",
     icon: "kalash",
   },
   sangeet: {
     accent: "#7a6a22",
     accentDeep: "#3b3310",
     art: "/kankotri/peacock-garden.jpg",
-    artPosition: "40% 30%",
+    artPosition: "50% 50%",
     icon: "raas-pair",
   },
   parinay: {
@@ -234,7 +234,7 @@ export const eventThemes: Record<EventKind, EventTheme> = {
     accent: "#3f5a2c",
     accentDeep: "#1f2f14",
     art: "/kankotri/chhatri-right.jpg",
-    artPosition: "50% 45%",
+    artPosition: "50% 50%",
     icon: "hands",
   },
   kankotri: {
@@ -248,7 +248,7 @@ export const eventThemes: Record<EventKind, EventTheme> = {
     accent: "#175250",
     accentDeep: "#0a2625",
     art: "/kankotri/chhatri-right.jpg",
-    artPosition: "50% 45%",
+    artPosition: "50% 50%",
     icon: "kalash",
   },
 };
@@ -315,7 +315,7 @@ export const family = {
   deities: [
     { en: "Shri Ganeshay Namah", gu: "શ્રી ગણેશાય નમઃ" },
     { en: "Shri Khodiyar Mata Prasanna", gu: "શ્રી ખોડિયાર માતા પ્રસન્ન" },
-    { en: "Shri Ohoj Mata Prasanna", gu: "શ્રી ઓહોજ માતા પ્રસન્ન" },
+    { en: "Shri Ahoj Mata Prasanna", gu: "શ્રી ઓહોજ માતા પ્રસન્ન" },
     { en: "Shri Gayatri Mata Prasanna", gu: "શ્રી ગાયત્રી માતા પ્રસન્ન" },
   ] as L[],
 };

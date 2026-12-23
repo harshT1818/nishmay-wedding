@@ -10,8 +10,8 @@ import { ArchWindow, Eyebrow } from "@/components/kankotri/primitives";
 import { Tilt3D, TiltGlare } from "@/components/kankotri/motion3d";
 
 const PHOTOS = [
-  { src: "/images/couple1.jpeg", alt: "Nishita and Mayur together" },
   { src: "/images/couple3.jpeg", alt: "Nishita and Mayur, a moment from their story" },
+  { src: "/images/couple1.jpeg", alt: "Nishita and Mayur together" },
   { src: "/images/couple2.jpeg", alt: "Nishita and Mayur in traditional Gujarati dress" },
 ];
 
